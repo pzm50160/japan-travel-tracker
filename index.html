@@ -4388,9 +4388,7 @@ async function forceUploadLocalGame() {
   const sess = { id: 'sess_1', name: '第 1 場', date: local.rounds?.[0]?.date||'', players: local.players||[], rounds: local.rounds||[] };
   gData.sessions = [sess];
   gData.activeSessionId = sess.id;
-  const { error } = await sb.from('trips')
-    .update({ game_data: { sessions: gData.sessions, activeSessionId: gData.activeSessionId } })
-    .eq('id', state.tripId);
+  const { error } = await pushGameData();
   if (error) {
     showToast('⚠️ 上傳失敗：' + error.message);
   } else {
@@ -4409,9 +4407,7 @@ async function migrateLocalGameData() {
     const sess = { id: 'sess_1', name: '第 1 場', date: local.rounds?.[0]?.date||'', players: local.players||[], rounds: local.rounds||[] };
     gData.sessions = [sess];
     gData.activeSessionId = sess.id;
-    const { error } = await sb.from('trips')
-      .update({ game_data: { sessions: gData.sessions, activeSessionId: gData.activeSessionId } })
-      .eq('id', state.tripId);
+    const { error } = await pushGameData();
     if (error) {
       showToast('⚠️ 自動同步失敗：' + error.message);
     } else {
@@ -4423,13 +4419,24 @@ async function migrateLocalGameData() {
   }
 }
 
+// 寫回雲端。走後端函式 save_game_data（supabase_game_data.sql）而不是直接 update trips：
+// trips 的 UPDATE 對免註冊者是鎖住的（不能改旅程設定），牌局資料放在同一張表被連坐，
+// 而且被 RLS 擋掉的 update 回的是「成功、0 列」不是錯誤，登記的人自己看不出來。
+// 函式只改 game_data 這一欄，條件仍是「必須是旅程成員」，不是成員會真的丟錯誤。
+function pushGameData() {
+  return sb.rpc('save_game_data', {
+    p_trip_id: state.tripId,
+    p_data: { sessions: gData.sessions, activeSessionId: gData.activeSessionId },
+  });
+}
+
 let _gSaving = false;
 async function saveGData() {
   if (!state.tripId) return;
   _gSaving = true;
   const ind = document.getElementById('gameSaveIndicator');
   if (ind) ind.style.display = 'flex';
-  const { error } = await sb.from('trips').update({ game_data: { sessions: gData.sessions, activeSessionId: gData.activeSessionId } }).eq('id', state.tripId);
+  const { error } = await pushGameData();
   _gSaving = false;
   if (ind) ind.style.display = 'none';
   if (error) showToast('⚠️ 儲存失敗：' + error.message);
