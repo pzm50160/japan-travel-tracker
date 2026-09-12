@@ -4436,10 +4436,16 @@ async function saveGData() {
   _gSaving = true;
   const ind = document.getElementById('gameSaveIndicator');
   if (ind) ind.style.display = 'flex';
-  const { error } = await pushGameData();
-  _gSaving = false;
-  if (ind) ind.style.display = 'none';
-  if (error) showToast('⚠️ 儲存失敗：' + error.message);
+  try {
+    const { error } = await pushGameData();
+    if (error) showToast('⚠️ 儲存失敗：' + error.message);
+  } catch (e) {
+    showToast('⚠️ 儲存失敗：' + e.message);   // 網路斷線這類例外不會走 error，會直接丟出來
+  } finally {
+    // 一定要還原，不然 loadGData() 看到 _gSaving 就跳過，這支手機從此讀不到別人的資料
+    _gSaving = false;
+    if (ind) ind.style.display = 'none';
+  }
 }
 
 async function refreshGameData() {
