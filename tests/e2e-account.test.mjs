@@ -11,6 +11,13 @@ test('建立空白旅程（韓元），擁有者、匯率、邀請碼都正確',
   await A.tap('建立新旅程'); await A.fill('name', '首爾五日'); await A.fill('start', today); await A.fill('end', C.addDay(today, -1)); await A.fill('me', '阿明'); await A.ok('要在出發之後'); await A.fill('end', C.addDay(today, 4)); await A.tap('韓元'); await A.fill('rate', 0.024); await A.fill('budget', 500000); await A.ok('旅程已建立'); await A.synced();
   const [t] = await rows('select * from trips'); assert.equal(t.currency, 'KRW'); assert.equal(+t.rate, 0.024); assert.match(t.invite_code, /^[A-Z2-9]{6}$/); assert.equal((await rows('select role from user_trips'))[0].role, 'owner'); await A.tap('記帳', 'nav button'); await A.see('₩ 韓元'); await A.fill('amt', 10000); await A.fill('name', '烤肉'); await A.ok('已儲存'); await A.synced(); const [e] = await rows('select * from expenses'); assert.equal(e.currency, 'KRW'); assert.equal(+e.amount_twd, 240);
 });
+test('登入後能自己改密碼：要先答對目前的密碼，新密碼打錯不會把自己鎖在外面', async () => {
+  const u = [...S.users.values()].find(x => x.email === 'new@test.test'), old = u.pw; u.pw = 'given2345'; const put = async (a, b, c, say) => { await A.fill('old', a); await A.fill('pw', b); await A.fill('pw2', c); await A.ok(say); };
+  await A.go('more'); await A.tap('修改密碼'); await A.see('目前的密碼'); assert.equal(await A.p.$$eval('dialog input[type=password]', l => l.length), 3); await A.shot('70改密碼');
+  await put('', 'mine6789', 'mine6789', '請填目前的密碼'); await put('given2345', '123', '123', '至少 6 個字'); await put('given2345', 'mine6789', 'mine678', '兩次輸入的新密碼不一樣'); await put('wrong999', 'mine6789', 'mine6789', '目前的密碼不對'); await put('given2345', 'given2345', 'given2345', '不能和目前的一樣'); assert.equal(u.pw, 'given2345');
+  await put('given2345', 'mine6789', 'mine6789', '密碼已更新'); assert.equal(u.pw, 'mine6789'); await A.synced(); assert.match(await A.text(), /更多/); assert.doesNotMatch(await A.p.content(), /mine6789/);
+  await A.go('trips'); await A.tap('修改密碼'); await A.see('目前的密碼'); await A.sel('[data-a=close]'); u.pw = old;
+});
 test('改匯率不影響已經記的帳', async () => { await A.go('info'); await A.tap('修改旅程'); await A.fill('rate', 0.03); await A.ok('已更新'); await A.synced(); await A.go('money'); assert.match(await A.p.$eval('#tot', e => e.innerText), /NT\$240/); });
 test('旅伴：新增、換身分、有帳目不能移除、沒帳目可以移除', async () => {
   await A.go('info'); await A.tap('＋ 新增'); await A.fill('n', '阿華'); await A.ok('已儲存'); await A.synced(); await A.p.$eval('[aria-label$="修改 阿華"]', e => e.click()); await wait(200); await A.tap('這個人是我'); await A.see('的身分記帳'); await A.synced(); const m = await rows('select * from members order by name'), hua = m.find(x => x.name === '阿華'); assert.equal((await rows('select member_id from user_trips'))[0].member_id, hua.id);
@@ -26,7 +33,7 @@ test('複製成新旅程：行程日期往後推、帳目不帶', async () => {
 });
 test('免註冊的旅伴可改成正式帳號，旅程還在；自己可以離開旅程', async () => {
   const [t] = await rows(`select * from trips where name='首爾五日'`); G = await P.open('乙', B, URL_); await G.see('免註冊'); await G.tap('免註冊，用邀請碼加入'); await wait(700); await G.fill('code', t.invite_code); await G.ok('你是哪一位'); await G.tap('都不是'); await G.fill('name', '小訪'); await G.ok('已加入'); await G.synced(); assert.equal((await rows(`select 1 from members where name='小訪'`)).length, 1);
-  await G.go('trips'); await G.tap('改成正式帳號'); await G.fill('mail', 'guest@test.test'); await G.fill('v', 'abcdef1'); await G.ok('已寄出確認信'); await G.go('info'); await G.tap('從我的清單移除'); await G.ok(); await G.see('還沒有旅程'); assert.equal((await rows(`select 1 from user_trips where trip_id=$1`, [t.id])).length, 1); assert.equal((await rows(`select 1 from members where name='小訪'`)).length, 1);
+  await G.go('more'); assert.doesNotMatch(await G.app(), /修改密碼/); await G.go('trips'); assert.doesNotMatch(await G.app(), /修改密碼/); await G.tap('改成正式帳號'); await G.fill('mail', 'guest@test.test'); await G.fill('v', 'abcdef1'); await G.ok('已寄出確認信'); await G.go('info'); await G.tap('從我的清單移除'); await G.ok(); await G.see('還沒有旅程'); assert.equal((await rows(`select 1 from user_trips where trip_id=$1`, [t.id])).length, 1); assert.equal((await rows(`select 1 from members where name='小訪'`)).length, 1);
 });
 test('伺服器暫時出錯會自動重送', async () => {
   await A.go('money'); S.failNext = '/expenses'; await A.tap('記帳', 'nav button'); await A.fill('amt', 50); await A.fill('name', '重送測試'); await A.ok(); await wait(500); await A.sync(); assert.equal((await rows(`select 1 from expenses where name='重送測試'`)).length, 1);

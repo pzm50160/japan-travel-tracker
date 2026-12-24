@@ -58,7 +58,7 @@ export async function start(port, opt) {
         const k = p.slice(9), me = users.get(who(req)?.id);
         if (k === 'token') { const u = url.searchParams.get('grant_type') === 'password' ? [...users.values()].find(x => x.email && x.email === body.email && x.pw === body.password) : users.get(body.refresh_token); return u ? send(200, sess(u)) : send(400, { code: 'invalid_credentials', msg: 'Invalid login credentials' }); }
         if (k === 'signup') { if (!body.email) return send(200, sess(mk('', '', true))); if ([...users.values()].some(x => x.email === body.email)) return send(422, { msg: 'User already registered' }); return send(200, sess(mk(body.email, body.password))); }
-        if (k === 'user') { if (!me) return send(401, { msg: 'no' }); if (req.method === 'PUT') { if (body.password) me.pw = body.password; if (body.email) Object.assign(me, { email: body.email, is_anonymous: false }); } return send(200, pub(me)); }
+        if (k === 'user') { if (!me) return send(401, { msg: 'no' }); if (req.method === 'PUT') { if (body.password && body.password === me.pw) return send(422, { code: 'same_password', msg: 'New password should be different from the old password.' }); if (body.password) me.pw = body.password; if (body.email) Object.assign(me, { email: body.email, is_anonymous: false }); } return send(200, pub(me)); }
         return send(k === 'recover' ? 200 : 204, {});
       }
       const pre = '/storage/v1/object/';
