@@ -1,3 +1,5 @@
 // 連線設定。這把是公開金鑰，放在網頁裡是正常的；資料由資料庫的權限規則保護。
 export const URL_ = 'https://lkojnzprqqdmqhzzlqtb.supabase.co';
 export const KEY = 'sb_publishable_nxikV7UaOTeemwN5T4TXRQ_rFx73PMc';
+// 免費、不需要金鑰的外部服務：匯率、地點查詢、天氣預報、過去天氣。要換服務只改這裡。
+export const EXT = { fx: 'https://open.er-api.com/v6/latest/', geo: 'https://nominatim.openstreetmap.org/search', wx: 'https://api.open-meteo.com/v1/forecast', past: 'https://archive-api.open-meteo.com/v1/archive' };

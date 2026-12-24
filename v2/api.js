@@ -29,7 +29,7 @@ function sort(error, status) {
   return { err: zh(error.message || '未知錯誤') };
 }
 export const flags = { setup: false };
-const TCOLS = 'id,name,start_date,end_date,budget,rate,invite_code,archived,cover_photos,currency';
+const TCOLS = 'id,name,start_date,end_date,budget,rate,invite_code,archived,cover_photos,currency,memoir_text';
 const TB = { exp: 'expenses', mem: 'members' };
 // 一次最多回 1000 列，超過要分批拿
 async function all(q) { const out = []; for (let i = 0; ; i += 1000) { const r = await q().range(i, i + 999); if (r.error) throw Object.assign(new Error(r.error.message), sort(r.error, r.status)); out.push(...r.data); if (r.data.length < 1000) return out; } }

@@ -15,7 +15,7 @@ export class Sync {
   model() { return build(this.view()); }
   pending() { return this.queue.length; }
   // 把改過的整份資料存起來；回傳「復原」函式
-  async commit(T) { const v = this.view(), ops = diff(build(v), T); await this.push(ops); const inv = invert(v, ops); return () => this.push(inv); }
+  async commit(T) { const trip = this.id, v = this.view(), ops = diff(build(v), T); await this.push(ops); const inv = invert(v, ops).map(o => ({ trip, ...o })); return () => this.push(inv); }
   async push(ops) {
     const add = ops.map(o => ({ trip: this.id, ...o, n: seq() }));
     try { for (const o of add) await this.store.put('q:' + o.n, o); }
@@ -34,7 +34,7 @@ export class Sync {
     }
     if (this.id) {
       const id = this.id, r = await this.api.pull(id, this.base); if (r.net) net = true;
-      else if (id === this.id) { if (r.bundle) { this.base = r.bundle; this.lost = false; await this.store.put('b:' + id, r.bundle); } else this.lost = true; }
+      else if (id === this.id) { if (r.bundle) { const old = this.base?.exp, news = old ? Object.values(r.bundle.exp).filter(e => !old[e.id] && e.created_by !== r.bundle.me) : []; this.base = r.bundle; if (news.length) this.onNews?.(news); this.lost = false; await this.store.put('b:' + id, r.bundle); } else this.lost = true; }
     }
     this.online = !net; this.onChange();
   }

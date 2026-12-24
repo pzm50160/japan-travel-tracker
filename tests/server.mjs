@@ -6,7 +6,7 @@ const V2 = fileURLToPath(new URL('../v2/', import.meta.url)), MIME = { html: 'te
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const id = s => { if (!/^[a-z_]+$/i.test(s)) throw new Error('欄位名稱不合法 ' + s); return `"${s}"`; };
 export async function start(port, opt) {
-  const db = await openDb(opt), users = new Map(), files = new Map(), st = { db, users, files, down: false, log: [], receipt: null, failNext: null, override: {} };
+  const db = await openDb(opt), users = new Map(), files = new Map(), st = { db, users, files, down: false, log: [], receipt: null, failNext: null, override: {}, ext: {} };
   const mk = (email, pw, anon) => { const u = { id: crypto.randomUUID(), email: email || '', aud: 'authenticated', role: 'authenticated', is_anonymous: !!anon, pw, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }; users.set(u.id, u); return u; };
   st.a = mk('a@test.test', 'test1234'); st.b = mk('b@test.test', 'test1234');
   const pub = ({ pw, ...u }) => u;
@@ -68,9 +68,10 @@ export async function start(port, opt) {
         const i = buf.indexOf(Buffer.from([0xff, 0xd8])); files.set(f, i > 0 ? buf.subarray(i, buf.lastIndexOf('\r\n--')) : buf); return send(200, { Key: f, Id: '1' });
       }
       if (p === '/functions/v1/scan-receipt') return st.receipt ? send(200, { receipt: structuredClone(st.receipt) }) : send(500, { error: '辨識失敗' });
+      if (p.startsWith('/ext/')) { const k = p.split('/')[2], v = st.ext[k]; st.log.push('EXT ' + k + url.search); return v ? send(200, typeof v === 'function' ? v(url.searchParams) : v) : send(500, {}); }   // 匯率、天氣、地點這些外部服務也用假的
       const f = p === '/' || p === '/v2/' ? 'index.html' : p.replace(/^\/v2\//, ''), full = path.join(V2, f);
       if (!full.startsWith(V2) || !fs.existsSync(full)) return send(404, 'not found');
-      const txt = st.override[f] ?? (f === 'config.js' ? `export const URL_ = location.origin; export const KEY = 'test';` : fs.readFileSync(full));
+      const txt = st.override[f] ?? (f === 'config.js' ? `export const URL_ = location.origin; export const KEY = 'test'; const X = location.origin + '/ext/'; export const EXT = { fx: X + 'fx/', geo: X + 'geo', wx: X + 'wx', past: X + 'past' };` : fs.readFileSync(full));
       return send(200, txt, { 'content-type': MIME[f.split('.').pop()] + ';charset=utf-8', 'cache-control': 'no-cache' });
     } catch (e) { console.error(p, e); send(500, { message: e.message }); }
   });

@@ -1,6 +1,6 @@
 // 離線快取：程式檔案全部存在手機裡，打開時直接用；背景檢查到新版才整批換掉。
 // 新增程式檔案時，要加進這個清單。
-const FILES = ['./', 'app.css', 'app.js', 'api.js', 'config.js', 'core.js', 'data.js', 'sync.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg'];
+const FILES = ['./', 'app.css', 'app.js', 'api.js', 'config.js', 'core.js', 'data.js', 'sync.js', 'tools.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg'];
 const APP = 'trip-v2-app', FONT = 'trip-v2-font', PHOTO = 'trip-v2-photo', MAX = 300;
 const fresh = () => Promise.all(FILES.map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status); return [f, r]; }));
 const save = async a => { const c = await caches.open(APP); for (const [f, r] of a) await c.put(f, r); };

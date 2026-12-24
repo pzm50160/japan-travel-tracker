@@ -106,4 +106,5 @@ export const PACK_WATER = [
   { emoji:'🏄', name:'快乾毛巾', cat:'玩水裝備' },
   { emoji:'🤿', name:'浮潛裝備（視行程）', cat:'玩水裝備' },
 ];
-
+// 幣別對應的國家代碼（國際標準），查地點時縮小範圍用；歐元跨很多國家，所以不列
+export const COUNTRY = { JPY: 'jp', KRW: 'kr', THB: 'th', CNY: 'cn', HKD: 'hk', SGD: 'sg', USD: 'us', GBP: 'gb', AUD: 'au', TWD: 'tw' };

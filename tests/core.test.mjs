@@ -112,3 +112,32 @@ test('複製旅程：行程往後推、訂位與帳目不帶、不會跟原旅�
   const docs = C.copyDocs(src, '2028-01-01', '2028-01-02'), T = C.build({ ...bundle([], docs), trip: { ...trip, start_date: '2028-01-01', end_date: '2028-01-02' } });
   assert.equal(T.days[1].items[0].txt, '看流冰'); assert.notEqual(T.days[1].items[0].id, 'i1'); assert.equal(T.todo[0].items[0].done, false); assert.equal(T.exps.length, 0);
 });
+
+/* ── 實測情境抓到的問題 ── */
+const itemsDoc = a => a.map(([t, txt, d = '2027-02-10'], i) => ({ id: 'i' + i + d, kind: 'item', data: { d, o: i, t, txt } }));
+test('跨夜的行程：晚上十點排在凌晨四點前面時，凌晨那項算隔天，白天不能顯示成已經過了', () => {
+  const T = C.build(bundle([], itemsDoc([['22:00', '專車出發'], ['04:20', '機場報到'], ['07:00', '落地', '2027-02-11']])));
+  assert.deepEqual(C.clock(T.days[0].items), [1320, 1700]);
+  assert.equal(C.nextUp(T, '2027-02-10', 600).item.txt, '專車出發');
+  assert.equal(C.nextUp(T, '2027-02-10', 1350).item.txt, '機場報到');
+  assert.equal(C.nextUp(T, '2027-02-11', 30).item.txt, '機場報到', '過了午夜，昨天清單裡的凌晨行程還沒到');
+  assert.equal(C.nextUp(T, '2027-02-11', 300).item.txt, '落地');
+});
+test('今天的行程都結束後，下一站是明天第一項；最後一天結束後沒有下一站', () => {
+  const T = C.build(bundle([], itemsDoc([['09:00', '早餐'], ['', '沒定時間'], ['08:00', '看流冰', '2027-02-11']])));
+  const n = C.nextUp(T, '2027-02-10', 1000); assert.equal(n.item.txt, '看流冰'); assert.equal(n.date, '2027-02-11');
+  assert.equal(C.nextUp(T, '2027-02-11', 1000), null);
+});
+test('手動把早的行程排到後面（不是跨夜）時，時間照原本的算', () => {
+  const T = C.build(bundle([], itemsDoc([['14:00', '乙'], ['10:00', '甲']]))); assert.deepEqual(C.clock(T.days[0].items), [840, 600]);
+});
+test('退款可以記成負數，平分與自訂都會退回給當初分攤的人', () => {
+  const T = C.build(bundle([row('退稅', -900), row('退貨', -100, { amount_twd: -20, split_mode: 'custom', participants: { b: 100 } })])), n = C.nets(T);
+  assert.ok(Math.abs(n.b - 80) < 1e-6 && Math.abs(n.c - 60) < 1e-6 && Math.abs(n.a + 140) < 1e-6, JSON.stringify(n)); const o = oldNets(mem, [row('退稅', -900)], .2); assert.ok(Math.abs(o.b - 60) < 1e-6);
+});
+test('旅程沒有日期（很舊的資料）也打得開，而且不會自己改動資料', () => {
+  const b = bundle([row('e', 100)]); b.trip = { ...trip, start_date: null, end_date: null }; const T = C.build(b); assert.equal(T.days.length, 1); assert.match(T.start, /^\d{4}-/); assert.deepEqual(C.diff(T, structuredClone(T)), []);
+});
+test('回憶錄文字存在舊版同一個欄位', () => {
+  const b = bundle(); b.trip = { ...trip, memoir_text: '舊版寫的' }; const A = C.build(b), B = structuredClone(A); assert.equal(A.memoir, '舊版寫的'); B.memoir = '新的'; assert.deepEqual(C.diff(A, B), [{ t: 'trip', a: 'upd', id: 't', row: { memoir_text: '新的' } }]);
+});

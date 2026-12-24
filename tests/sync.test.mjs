@@ -44,3 +44,12 @@ test('兩個分頁同時離線記帳，兩筆都會送出', async () => {
 test('存進手機失敗時要丟出錯誤，不能說已儲存', async () => {
   const st = store(), s = await start(server(), st); st.put = async () => { throw new Error('空間不足'); }; const T = s.model(); add(T, 'e1'); await assert.rejects(s.commit(T), /空間不足/); assert.equal(s.model().exps.length, 0);
 });
+test('換到別的旅程後才按復原，還是復原原本那趟，不會寫進現在這趟', async () => {
+  const srv = server(), s = await start(srv, store()), T = s.model(), sent = []; add(T, 'e1'); const undo = await s.commit(T); await s.sync();
+  const run = srv.run; srv.run = function (op) { sent.push([op.trip, op.a, op.id]); return run.call(this, op); }; s.id = '別趟'; await undo(); await s.sync(); assert.deepEqual(sent, [['t', 'del', 'e1']]);
+});
+test('旅伴新增的花費會通知，自己記的不會', async () => {
+  const srv = server(), s = await start(srv, store()), got = []; s.onNews = a => got.push(...a.map(e => e.id));
+  const T = s.model(); add(T, 'mine'); await s.commit(T); await s.sync(); assert.deepEqual(got, []);
+  srv.b.exp.other = { ...srv.b.exp.mine, id: 'other', created_by: 'b' }; await s.sync(); await s.sync(); assert.deepEqual(got, ['other']);
+});

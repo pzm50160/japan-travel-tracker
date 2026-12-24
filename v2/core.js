@@ -115,6 +115,18 @@ export function reorder(list, moved, key = 'o') {
   return list;
 }
 
+/* ── 行程時間 ── */
+// 一天裡每項的分鐘數。晚上之後接著凌晨的項目算隔天（22:00 出發 → 04:20 報到），所以可能超過 1440；沒填時間是 null
+export function clock(items) {
+  let prev = null, day = 0;
+  return items.map(i => { const m = toMin(i.t); if (m == null) return null; if (!day && prev != null && prev >= 1080 && m < 360) day = 1440; prev = m; return m + (day && m < 1080 ? day : 0); });
+}
+// 現在之後的下一項：先看昨天清單裡過了午夜的，再看今天，今天結束了就看明天第一項
+export function nextUp(T, date, min) {
+  const at = (d, f) => { const items = T.days.find(x => x.date === d)?.items || [], c = clock(items); return items.map((item, i) => ({ item, date: d, m: c[i] })).filter(x => x.m != null && f(x.m)).sort((a, b) => a.m - b.m)[0] || null; };
+  return at(addDay(date, -1), m => m - 1440 > min) || at(date, m => m > min) || at(addDay(date, 1), () => true);
+}
+
 /* ── 牌局 ── */
 export function gstat(players, rounds) {
   return players.map(p => {
@@ -145,10 +157,10 @@ const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== 
 const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x);
 const same = (a, b) => canon(a) === canon(b);
 const clone = v => structuredClone(v);
-export const LISTS = ['flights', 'hotels', 'jp', 'sos', 'local', 'packx'];   // 單純的清單，種類名稱就是欄位名稱
-const KIND = { flights: 'flight', hotels: 'hotel', jp: 'jp', sos: 'sos', local: 'local', packx: 'packx' };
+export const LISTS = ['flights', 'hotels', 'jp', 'sos', 'local', 'packx', 'wish', 'vote', 'diary', 'wx'];   // 單純的清單，種類名稱就是欄位名稱
+const KIND = { flights: 'flight', hotels: 'hotel', jp: 'jp', sos: 'sos', local: 'local', packx: 'packx', wish: 'wish', vote: 'vote', diary: 'diary', wx: 'wx' };   // wish 想去、vote 投票、diary 日記、wx 天氣地點
 export function build(b) {
-  const t = b.trip, T = { id: t.id, name: t.name || '', start: t.start_date, end: t.end_date, rate: +t.rate || OLD_RATE, budget: +t.budget || 0, cur: t.currency || 'JPY', code: t.invite_code || '', archived: !!t.archived, covers: t.cover_photos || null, me: b.me };
+  const t = b.trip, T = { id: t.id, name: t.name || '', start: t.start_date || local(new Date()), end: t.end_date || t.start_date || local(new Date()), memoir: t.memoir_text || '', rate: +t.rate || OLD_RATE, budget: +t.budget || 0, cur: t.currency || 'JPY', code: t.invite_code || '', archived: !!t.archived, covers: t.cover_photos || null, me: b.me };
   T.members = Object.values(b.mem || {}).sort((x, y) => x.id.localeCompare(y.id)).map(m => ({ id: m.id, n: m.name || '', e: m.emoji || '', a: m.avatar_url || '' }));
   T.exps = Object.values(b.exp || {}).map(r => expModel(r, t));
   const k = {}; for (const id in b.doc || {}) { const d = b.doc[id]; if (!d.deleted) (k[d.kind] ??= []).push({ ...clone(d.data), id }); }
@@ -169,7 +181,7 @@ export function build(b) {
 // 攤平成「一項一列」，拿來比對哪些列有變
 function flat(T) {
   const m = new Map(), doc = (kind, { id, ...data }, owner) => m.set('doc|' + id, { kind, data: clean(data), ...(owner ? { owner } : {}) });
-  m.set('trip|' + T.id, { name: T.name, start_date: T.start, end_date: T.end, budget: T.budget, rate: T.rate, currency: T.cur, archived: T.archived, cover_photos: T.covers });
+  m.set('trip|' + T.id, { name: T.name, start_date: T.start, end_date: T.end, budget: T.budget, rate: T.rate, currency: T.cur, archived: T.archived, cover_photos: T.covers, memoir_text: T.memoir || null });
   T.members.forEach(x => m.set('mem|' + x.id, { name: x.n, emoji: x.e, avatar_url: x.a || null }));
   T.exps.forEach(e => m.set('exp|' + e.id, expRow(e)));
   T.days.forEach(({ date, items, id, ...d }) => { if (Object.keys(clean(d)).length) doc('day', { id: 'day:' + date, ...d }); reorder(items).forEach(i => doc('item', { ...i, d: date })); });
@@ -213,7 +225,7 @@ export function invert(b, ops) {
 export const stayOf = (T, date) => T.hotels.find(h => h.from && h.from <= date && date < addDay(h.from, +h.n || 1));
 // 複製旅程／行程檔：日期整批平移，不帶帳目、還款、牌局、航班、行李勾選
 export function copyDocs(src, start, end, keepFlights) {
-  const by = diffDay(src.start, start), out = [], skip = ['settle', 'game', 'round', 'pack', ...(keepFlights ? [] : ['flight'])];
+  const by = diffDay(src.start, start), out = [], skip = ['settle', 'game', 'round', 'pack', 'vote', 'diary', ...(keepFlights ? [] : ['flight'])];
   for (const [k, r] of flat(clone(src))) {
     if (!k.startsWith('doc|') || skip.includes(r.kind)) continue;
     let id = k.slice(4); const data = clone(r.data), mv = f => { data[f] = addDay(data[f], by); return data[f] <= end; };
