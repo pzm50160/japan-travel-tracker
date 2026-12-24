@@ -356,13 +356,15 @@ const FILES = {
   async trip(f) { const j = JSON.parse(await f.text()); if (!Array.isArray(j.docs) || !j.start || !j.end) return toast('這不是行程檔'); Object.assign(U.d, { file: { name: f.name, ...j }, name: U.d.name || j.name || '', start: j.start, end: j.end, cur: CUR[j.currency] ? j.currency : U.d.cur, rate: j.rate || CUR[j.currency]?.[2] || U.d.rate, budget: j.budget || U.d.budget }); U.d.file.name = f.name; sheet(); }
 };
 function drawCrop() { const d = U.d, c = $('#cv'); if (!c) return; const s = 480 / Math.min(d.b.width, d.b.height) * d.z, w = d.b.width * s, h = d.b.height * s; d.x = Math.max(-(w - 480) / 2, Math.min((w - 480) / 2, d.x)); d.y = Math.max(-(h - 480) / 2, Math.min((h - 480) / 2, d.y)); c.getContext('2d').drawImage(d.b, 240 - w / 2 + d.x, 240 - h / 2 + d.y, w, h); }
+const SCAN_ERR = [[/api.key|authentication/i, '收據辨識的金鑰失效了，要請管理這個 App 的人更換。先手動記帳就好，照片會保留。'], [/credit|billing|quota/i, '收據辨識的額度用完了，要請管理這個 App 的人儲值。先手動記帳就好，照片會保留。'], [/overloaded|rate.limit/i, '辨識服務現在很忙，等一分鐘再試一次。']];
+const scanZh = m => SCAN_ERR.find(([r]) => r.test(m))?.[1] || (/[\u4e00-\u9fff]/.test(m) ? m : '辨識服務暫時有問題，請稍後再試，或先手動記帳。');
 async function scan() {
   const d = U.d; if (!navigator.onLine) { d.fail = '辨識需要網路。可以先手動記帳並保留照片。'; return sheet(); }
   d.fail = ''; d.busy = 'AI 正在辨識收據'; sheet();
   try {
     const r = C.fixReceipt(await api.scan(d.blob), today()); if (!r.items.length) throw new Error('沒有讀到任何品項');
     r.items.forEach(i => { i.owner_id = me(); i.settled = false; }); if (!CATS.includes(r.category)) r.category = '購物'; if (!PAYS.includes(r.payment)) r.payment = '現金'; r.total = +r.total || C.receiptTotal(r); r.discount = +r.discount || 0; r.tax = +r.tax || 0; d.r = r;
-  } catch (e) { d.fail = zh(e.message); }
+  } catch (e) { d.fail = scanZh(e.message || ''); }
   d.busy = ''; if (U.d === d && dlg.open) sheet(); else if (d.r) toast('收據辨識好了', () => { U.sheet = 'scan'; U.d = d; sheet(); }, '打開');
 }
 

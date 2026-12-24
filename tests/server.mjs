@@ -67,7 +67,7 @@ export async function start(port, opt) {
         if (req.method === 'GET') return files.has(f) ? send(200, files.get(f), { 'content-type': 'image/jpeg' }) : send(404, { message: 'not found' });
         const i = buf.indexOf(Buffer.from([0xff, 0xd8])); files.set(f, i > 0 ? buf.subarray(i, buf.lastIndexOf('\r\n--')) : buf); return send(200, { Key: f, Id: '1' });
       }
-      if (p === '/functions/v1/scan-receipt') return st.receipt ? send(200, { receipt: structuredClone(st.receipt) }) : send(500, { error: '辨識失敗' });
+      if (p === '/functions/v1/scan-receipt') return st.receipt ? send(200, { receipt: structuredClone(st.receipt) }) : send(500, { error: st.scanErr || '辨識失敗' });
       if (p.startsWith('/ext/')) { const k = p.split('/')[2], v = st.ext[k]; st.log.push('EXT ' + k + url.search); return v ? send(200, typeof v === 'function' ? v(url.searchParams) : v) : send(500, {}); }   // 匯率、天氣、地點這些外部服務也用假的
       const f = p === '/' || p === '/v2/' ? 'index.html' : p.replace(/^\/v2\//, ''), full = path.join(V2, f);
       if (!full.startsWith(V2) || !fs.existsSync(full)) return send(404, 'not found');

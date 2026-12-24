@@ -28,4 +28,9 @@ test('旅程日期以外的帳、已移除成員的帳、沒有日期的航班�
   await A.sync(); for (const h of PAGES) { await A.go(h); if (h === 'plan') { await A.tap('航班與住宿'); await A.see('CI1'); await A.sel('[data-a=flight][data-id=f1]'); await A.fill('from', '台北'); await A.ok('航班已儲存'); await A.sel('[data-a=hotel][data-id=h1]'); await A.sel('[data-a=close]'); await A.tap('每日行程'); } assert.doesNotMatch(await A.app(), /undefined|NaN|Invalid/, h); }
   await A.go('money'); await A.see('NT$'); await A.tap('分攤'); await A.see('已移除的旅伴'); assert.deepEqual(errs, []);
 });
+test('收據辨識服務出錯時，一律用中文說明原因，看不懂英文的人也知道下一步', async () => {
+  S.receipt = null; for (const [err, say] of [['invalid x-api-key', /金鑰/], ['Your credit balance is too low to access the Anthropic API.', /額度/], ['Overloaded', /忙/], ['Some brand new error', /辨識服務/], ['收據品項太多，辨識結果被截斷，請分次拍攝', /分次拍攝/]]) {
+    S.scanErr = err; await A.tap('記帳', 'nav button'); await A.file('[data-file=scan]', jpg); await A.see('沒有辨識成功'); const m = await A.p.$eval('dialog .err', e => e.innerText); assert.match(m, say, err); assert.doesNotMatch(m, /[A-Za-z]{4,}/, err); await A.sel('[data-a=close]'); await wait(150);
+  } S.scanErr = null;
+});
 test('整個過程沒有程式錯誤', () => assert.deepEqual(errs, []));
