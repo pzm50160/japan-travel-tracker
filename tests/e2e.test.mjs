@@ -52,7 +52,7 @@ test('分攤頁的還款建議跟核心算法一致，記還款後會變', async
 });
 test('照片：記帳附照片會上傳，頭像可裁切', async () => {
   await A.tap('記帳'); await A.fill('amt', 100); await A.fill('name', '有照片'); await A.file('[data-file=exp]', jpg); await A.see('拿掉照片'); await A.ok('已儲存'); await A.synced(); const [r] = await rows(`select photo_url from expenses where name='有照片'`); assert.ok(S.files.has(r.photo_url.split('/public/')[1]), r.photo_url);
-  await A.go('info'); await A.p.$eval('[aria-label="修改 小安"]', e => e.click()); await wait(200); await A.file('[data-file=mem]', jpg); await A.see('調整頭像'); await A.shot('11頭像'); await A.ok(); await A.see('修改旅伴'); await A.ok('已儲存'); await A.synced(); assert.match((await rows(`select avatar_url from members where id='m1'`))[0].avatar_url, /avatars\//);
+  await A.go('info'); await A.p.$eval('[aria-label$="修改 小安"]', e => e.click()); await wait(200); await A.file('[data-file=mem]', jpg); await A.see('調整頭像'); await A.shot('11頭像'); await A.ok(); await A.see('修改旅伴'); await A.ok('已儲存'); await A.synced(); assert.match((await rows(`select avatar_url from members where id='m1'`))[0].avatar_url, /avatars\//);
   await A.go('today'); await A.file('#coverFile', jpg); await A.see('封面已更新'); await A.synced(); assert.match((await rows(`select cover_photos from trips where id='old1'`))[0].cover_photos[0], /covers\//);
 });
 test('掃描收據：依品項拆帳、已給錢、失敗可改手動', async () => {
@@ -81,8 +81,8 @@ test('用行程檔建立旅程：行程、地點、清單、封面都帶進來',
   await A.sel('.days button:nth-child(2)'); await A.shot('18行程'); await A.tap('航班與住宿'); await A.shot('19航班'); await A.tap('每日行程'); await A.go('today'); await A.see('距離出發'); await wait(300); await A.shot('20出發前'); for (const [h, k] of [['todo', '21待辦'], ['phrases', '22會話'], ['sos', '23緊急'], ['local', '24當地'], ['more', '25更多'], ['info', '26設定']]) { await A.go(h); await A.shot(k); }
 });
 test('行程：新增、改時間會重排、刪除、修改旅程日期不弄丟行程', async () => {
-  await A.go('plan'); await A.sel('.days button:nth-child(3)'); await A.tap('＋ 新增行程'); await A.fill('t', '07:05'); await A.fill('txt', '早起看海'); await A.ok('行程已儲存'); const first = () => A.p.$eval('.tl h3', e => e.innerText); assert.equal(await first(), '早起看海'); await A.p.$eval('[aria-label="修改 早起看海"]', e => e.click()); await wait(150); await A.fill('t', '23:50'); await A.ok('行程已儲存'); assert.equal(await A.p.$$eval('.tl h3', a => a.at(-1).innerText), '早起看海');
-  await A.p.$eval('[aria-label="修改 早起看海"]', e => e.click()); await wait(150); await A.tap('刪除'); await A.see('已刪除'); assert.doesNotMatch(await A.app(), /早起看海/); await A.go('info'); await A.tap('修改旅程'); await A.fill('end', '2027-02-10'); await A.ok('還有行程'); await A.sel('[data-a=close]');
+  await A.go('plan'); await A.sel('.days button:nth-child(3)'); await A.tap('＋ 新增行程'); await A.fill('t', '07:05'); await A.fill('txt', '早起看海'); await A.ok('行程已儲存'); const first = () => A.p.$eval('.tl h3', e => e.innerText); assert.equal(await first(), '早起看海'); await A.p.$eval('[aria-label$="修改 早起看海"]', e => e.click()); await wait(150); await A.fill('t', '23:50'); await A.ok('行程已儲存'); assert.equal(await A.p.$$eval('.tl h3', a => a.at(-1).innerText), '早起看海');
+  await A.p.$eval('[aria-label$="修改 早起看海"]', e => e.click()); await wait(150); await A.tap('刪除'); await A.see('已刪除'); assert.doesNotMatch(await A.app(), /早起看海/); await A.go('info'); await A.tap('修改旅程'); await A.fill('end', '2027-02-10'); await A.ok('還有行程'); await A.sel('[data-a=close]');
 });
 test('旅伴用邀請碼免註冊加入：可記帳、即時同步，不能改旅程設定', async () => {
   G = await P.open('乙', B, URL_); await G.see('免註冊'); await G.tap('免註冊，用邀請碼加入'); await G.see('邀請碼'); await wait(300); await G.fill('code', 'xxxxxx'); await G.ok('找不到這個邀請碼'); await G.fill('code', 'old123'); await G.ok('你是哪一位'); await G.shot('27加入'); await G.tap('小波'); await G.ok('已加入'); assert.match(await G.text(), /大阪舊旅程|今天花費/);

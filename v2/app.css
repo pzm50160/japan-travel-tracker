@@ -183,3 +183,4 @@ select.btn{min-height:44px;max-width:100%}
 #cv{display:block;width:240px;height:240px;margin:14px auto;border-radius:50%;border:var(--line);touch-action:none;cursor:grab;background:#fff}#zoom{width:100%;min-height:44px}
 .f textarea{resize:vertical}
 body.out header,body.out nav,body.nonav nav{display:none}
+.av.xs{display:inline-grid;width:30px;height:30px;margin:0 8px 0 -4px;vertical-align:middle}

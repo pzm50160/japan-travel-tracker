@@ -33,6 +33,7 @@ const av = id => face(M(id));
 // 主要顯示的貨幣（跟舊版用同一個設定，每支手機各自記）
 const mainCur = () => T().cur === 'TWD' ? 'TWD' : ls('tripCurrency_' + T().id) === 'TWD' || !ls('tripCurrency_' + T().id) ? 'TWD' : T().cur;
 const two = a => { const w = sum(a, e => e.twd), l = sum(a, e => C.loc(e, T())); return money2(w, l); };
+const both = (w, l) => { const [a, b] = money2(w, l); return mainCur() === 'TWD' ? a : a + '・' + b; };   // 主要貨幣選當地貨幣時，後面附台幣
 const money2 = (w, l) => T().cur === 'TWD' ? [nt(w), ''] : mainCur() === 'TWD' ? [nt(w), fmt(l, T().cur)] : [fmt(l, T().cur), nt(w)];
 const mapUrl = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 const mapOf = s => mapUrl(s.q || s.addr || s.name);
@@ -65,7 +66,7 @@ function spotBox(k) {
 }
 const flight = f => `<div class="card" style="margin-bottom:14px"><div class="pad" style="background:var(--${FC[Math.abs(T().flights.indexOf(f)) % 4]});border-bottom:var(--thin);display:flex;justify-content:space-between;align-items:center"><span>${esc(f.no)}<br>${f.date ? md(f.date) + '（' + wd(f.date) + '）' : ''}${esc(f.air)}</span>${edit('flight', f.id, '修改航班')}</div><div class="pad fl"><div><b class="num">${esc(f.ft || '--:--')}</b><br>${esc(f.from)}</div><span>→</span><div><b class="num">${esc(f.tt || '--:--')}</b><br>${esc(f.to)}</div></div>${f.note ? `<p class="pad soft" style="border-top:2px dotted var(--dot)">${esc(f.note)}</p>` : ''}</div>`;
 const ck = (i, g) => `<div class="ckr"><label class="ck"><input type="checkbox" data-ck="${esc(i.id)}" ${i.done ? 'checked' : ''} ${ro() ? 'disabled' : ''}><span>${esc(i.t)}${i.s ? `<small>${esc(i.s)}</small>` : ''}</span></label>${g ? edit('todo', i.id, '修改 ' + i.t) : ''}</div>`;
-const bars = (rows, color) => { const m = Math.max(...rows.map(r => r[1]), 1); return rows.map(([k, v, sub, c]) => `<div class="bar" style="--c:var(--${c || color})"><div><span>${esc(k)}</span><span class="num">${nt(v)}</span></div><i style="width:${v / m * 100}%"></i>${sub ? `<small class="soft">${esc(sub)}</small>` : ''}</div>`).join('') || '<p>還沒有花費</p>'; };
+const bars = (rows, color) => { const m = Math.max(...rows.map(r => r[1]), 1); return rows.map(([k, v, sub, c, l]) => `<div class="bar" style="--c:var(--${c || color})"><div><span>${esc(k)}</span><span class="num">${both(v, l)}</span></div><i style="width:${v / m * 100}%"></i>${sub ? `<small class="soft">${esc(sub)}</small>` : ''}</div>`).join('') || '<p>還沒有花費</p>'; };
 const phrases = () => T().jp.length ? T().jp : PHRASES[T().cur] || [], contacts = () => T().sos.length ? T().sos : CONTACTS[T().cur] || [];
 const range = (s, e) => `${s.replaceAll('-', '/')} 到 ${e.slice(0, 4) === s.slice(0, 4) ? md(e) : e.replaceAll('-', '/')}`;
 
@@ -105,9 +106,10 @@ const V = {
     const [a1, a2] = two(all), [b1, b2] = money2(bud - used, t.budget - sum(all, e => C.loc(e, t)));
     const mem = `<section class="faces">${t.members.map(m => `<button data-a="memShow" data-id="${esc(m.id)}">${face(m)}<span>${esc(m.n)}</span></button>`).join('')}</section>`;
     const boxes = x => `<section class="two">${x || `<div class="card">已花費<b class="num">${a1}</b><span class="soft num">${a2 ? a2 + '・' : ''}${all.length} 筆</span></div>`}${bud ? `<div class="card">${bud < used ? '超出預算' : '預算剩下'}<b class="num ${bud < used ? 'neg' : ''}">${b1.replace('−', '')}</b><span class="soft">已用 ${pct}%${b2 ? '・' + b2.replace('−', '') : ''}</span></div>` : '<div class="card">預算<b>還沒設定</b><span class="soft">在「旅程與成員」填</span></div>'}</section>`;
+    const spent = all.filter(e => e.date === d).sort(C.byOrder);
     if (!day) return `<section class="card">${art}<div class="pad">${left > 0 ? `<p>距離出發</p><p class="big num">${left} 天</p>` : '<p class="big">旅程已結束</p>'}<p>${range(t.start, t.end)}，共 ${t.days.length} 天</p></div></div></section>${mem}
       ${left > 0 ? `<section><h2>出發前還要做 <a class="btn sm" href="#todo">${todo.length ? '全部 ' + todo.length + ' 項' : '待辦清單'}</a></h2>${todo.length ? `<div class="card pad">${todo.slice(0, 4).map(i => ck(i)).join('')}</div>` : '<div class="empty">目前沒有待辦</div>'}</section>` : ''}
-      ${t.flights[0] && left > 0 ? `<section><h2>第一段航班</h2>${flight(t.flights[0])}</section>` : ''}${boxes()}`;
+      ${t.flights[0] && left > 0 ? `<section><h2>第一段航班</h2>${flight(t.flights[0])}</section>` : ''}${boxes()}${spent.length ? `<section><h2>今天的花費 <a class="btn sm" href="#money">全部紀錄</a></h2><div class="card" style="padding:0 16px">${spent.map(e => expRow(e)).join('')}</div></section>` : ''}`;
     const nx = day.items.find(i => i.t > now()), i = t.days.indexOf(day), td = all.filter(e => e.date === d).sort(C.byOrder), h = stayOf(t, d), s = nx?.spot && t.spots[nx.spot], [c1, c2] = two(td);
     return `<section class="card">${art}<div class="pad"><p>第 ${i + 1} 天，共 ${t.days.length} 天・${md(d)}（${wd(d)}）${now()}</p><h1>${esc(day.title || t.name)}</h1></div></div></section>
       ${nx ? `<section class="card next pad"><p>下一站・${esc(nx.t)}</p><h3>${esc(nx.txt)}</h3><p class="soft">${esc(nx.sub)}</p><div class="row" style="margin-top:10px">${s ? `<a class="btn y" target="_blank" rel="noopener" href="${esc(mapOf(s))}">導航</a>${s.mc ? `<button class="btn" data-a="copy" data-v="${esc(s.mc)}">複製 MapCode</button>` : ''}` : ''}${ro() ? '' : `<button class="btn" data-a="addFrom" data-id="${esc(nx.id)}">在這裡記帳</button>`}</div></section>` : ''}
@@ -135,18 +137,18 @@ const V = {
     if (U.money === 'split') {
       const n = C.nets(t), p = C.plan(n);
       return top + `<section><h2>怎麼還最簡單</h2><div class="card pad" style="background:var(--yellow-l)">${p.map((x, i) => `<div class="li"><div class="g" style="font-size:18px">${esc(M(x.from).n)} 給 ${esc(M(x.to).n)}<b class="num" style="display:block;font-size:26px">${nt(x.amt)}</b>${t.cur === 'TWD' ? '' : `<small class="num">約 ${fmt(x.amt / t.rate, t.cur)}</small>`}</div>${ro() ? '' : `<button class="btn" data-a="settle" data-i="${i}">已還款</button>`}</div>`).join('') || '<p style="font-size:19px">大家都結清了</p>'}</div></section>
-      <section><h2>每個人的餘額</h2><div class="card pad">${Object.keys(n).map(k => `<div class="li">${av(k)}<div class="g">${esc(M(k).n)}<small>已付 ${nt(sum(all.filter(e => e.by === k), e => e.twd))}・應分攤 ${nt(sum(all, e => C.shares(e)[k] || 0))}</small></div><span class="num ${n[k] > .5 ? 'pos' : n[k] < -.5 ? 'neg' : ''}" style="text-align:right">${n[k] > .5 ? '可收回' : n[k] < -.5 ? '要付出' : '已結清'}<br>${nt(Math.abs(n[k]))}</span></div>`).join('')}</div></section>
+      <section><h2>每個人的餘額</h2><div class="card pad">${Object.keys(n).map(k => `<div class="li">${av(k)}<div class="g">${esc(M(k).n)}<small>已付 ${both(...[e => e.twd, e => C.loc(e, t)].map(f => sum(all.filter(e => e.by === k), f)))}・應分攤 ${nt(sum(all, e => C.shares(e)[k] || 0))}</small></div><span class="num ${n[k] > .5 ? 'pos' : n[k] < -.5 ? 'neg' : ''}" style="text-align:right">${n[k] > .5 ? '可收回' : n[k] < -.5 ? '要付出' : '已結清'}<br>${nt(Math.abs(n[k]))}</span></div>`).join('')}</div></section>
       <section><h2>還款紀錄 ${add('settleNew', '＋ 記還款')}</h2>${t.settles.length ? `<div class="card pad">${t.settles.map(s => `<div class="li"><div class="g">${esc(M(s.from).n)} 給 ${esc(M(s.to).n)}<small>${md(s.date)}・${nt(s.amt)}</small></div>${ro() ? '' : `<button class="btn sm" data-a="unsettle" data-id="${esc(s.id)}">刪除</button>`}</div>`).join('')}</div>` : '<div class="empty">還沒有還款紀錄</div>'}</section>
       <section><h2>每個人分攤的明細</h2>${Object.keys(n).map(k => { const a = all.filter(e => C.shares(e)[k] > .5).sort((x, y) => x.date.localeCompare(y.date) || C.byOrder(x, y)); return fold('m' + k, `${esc(M(k).n)}・${a.length} 筆`, 'sky-l', `<div>${a.map(e => `<div class="li"><div class="g">${esc(e.name)}<small>${md(e.date)}・${esc(e.cat)}${e.by === k ? '・付款人' : '・' + esc(M(e.by).n) + '付'}</small></div><span class="num">${nt(C.shares(e)[k])}</span></div>`).join('') || '沒有分攤的花費'}</div>`); }).join('')}</section>`;
     }
     const [a1, a2] = two(all);
     if (U.money === 'stat') {
-      const by = f => Object.entries(all.reduce((o, e) => (o[e[f]] = (o[e[f]] || 0) + e.twd, o), {})), tot = sum(all, e => e.twd) || 1, desc = a => a.sort((x, y) => y[1] - x[1]), pc = v => Math.round(v / tot * 100) + '%';
+      const by = f => Object.entries(all.reduce((o, e) => { const x = o[e[f]] ||= [0, 0]; x[0] += e.twd; x[1] += C.loc(e, t); return o; }, {})).map(([k, x]) => [k, ...x]), tot = sum(all, e => e.twd) || 1, desc = a => a.sort((x, y) => y[1] - x[1]), pc = v => Math.round(v / tot * 100) + '%';
       return top + `<section><h1 class="num">${a1}</h1><p class="soft num">${a2 ? a2 + '・' : ''}共 ${all.length} 筆${t.budget ? `，用了預算的 ${Math.round(sum(all, e => e.twd) / (t.budget * t.rate) * 100)}%` : ''}</p></section>
-      <section><h2>花在哪裡</h2><div class="card pad">${bars(desc(by('cat')).map(([k, v]) => [k, v, pc(v), CC[Math.max(0, CATS.indexOf(k))]]))}</div></section>
-      <section><h2>每天花多少</h2><div class="card pad">${bars(by('date').sort((x, y) => x[0].localeCompare(y[0])).map(([k, v]) => [md(k) + '（' + wd(k) + '）', v]), 'coral')}</div></section>
-      <section><h2>誰先付的</h2><div class="card pad">${bars(desc(by('by')).map(([k, v]) => { const a = all.filter(e => e.by === k), p = PAYS.map(x => [x, sum(a.filter(e => e.pay === x), e => e.twd)]).filter(x => x[1]).map(x => x[0] + ' ' + nt(x[1])); return [M(k).n, v, `${a.length} 筆・${pc(v)}・${p.join('、')}`]; }), 'sky')}</div></section>
-      <section><h2>花最多的 10 筆</h2><div class="card" style="padding:0 16px">${[...all].sort((x, y) => y.twd - x.twd).slice(0, 10).map((e, i) => `<div class="li" data-a="exp" data-id="${esc(e.id)}" role="button" tabindex="0"><span class="num">${i + 1}</span><div class="g">${esc(e.name)}<small>${md(e.date)}・${esc(e.cat)}・${esc(M(e.by).n)}付</small></div><span class="num" style="text-align:right">${nt(e.twd)}</span></div>`).join('') || '<p class="pad">還沒有花費</p>'}</div></section>`;
+      <section><h2>花在哪裡</h2><div class="card pad">${bars(desc(by('cat')).map(([k, v, l]) => [k, v, pc(v), CC[Math.max(0, CATS.indexOf(k))], l]))}</div></section>
+      <section><h2>每天花多少</h2><div class="card pad">${bars(by('date').sort((x, y) => x[0].localeCompare(y[0])).map(([k, v, l]) => [md(k) + '（' + wd(k) + '）', v, '', '', l]), 'coral')}</div></section>
+      <section><h2>誰先付的</h2><div class="card pad">${bars(desc(by('by')).map(([k, v, l]) => { const a = all.filter(e => e.by === k), p = PAYS.map(x => [x, sum(a.filter(e => e.pay === x), e => e.twd)]).filter(x => x[1]).map(x => x[0] + ' ' + nt(x[1])); return [M(k).n, v, `${a.length} 筆・${pc(v)}・${p.join('、')}`, '', l]; }), 'sky')}</div></section>
+      <section><h2>花最多的 10 筆</h2><div class="card" style="padding:0 16px">${[...all].sort((x, y) => y.twd - x.twd).slice(0, 10).map((e, i) => `<div class="li" data-a="exp" data-id="${esc(e.id)}" role="button" tabindex="0"><span class="num">${i + 1}</span><div class="g">${esc(e.name)}<small>${md(e.date)}・${esc(e.cat)}・${esc(M(e.by).n)}付${e.store && e.store !== e.name ? '・' + esc(e.store) : ''}</small></div><span class="num" style="text-align:right">${both(e.twd, C.loc(e, t))}</span></div>`).join('') || '<p class="pad">還沒有花費</p>'}</div></section>`;
     }
     return top + `<section><h1 class="num" id="tot">${a1}</h1><p class="soft num" id="totSub">${a2 ? a2 + '・' : ''}共 ${all.length} 筆</p></section><input type="search" id="q" placeholder="搜尋項目、店名、備註、日期或金額" aria-label="搜尋花費" value="${esc(U.q)}"><div style="height:12px"></div>${seg('by', U.by, [['date', '依日期'], ['cat', '依分類'], ['by', '依付款人']])}<div id="list">${expList()}</div>`;
   },
@@ -183,7 +185,7 @@ const V = {
   info() {
     const t = T(), g = guest(), c = CUR[t.cur]?.[0] || t.cur; return back('旅程與成員') + `${t.archived ? '<section class="card pad" style="background:var(--sky-l)">這趟旅程已封存，只能查看。</section>' : ''}<section class="card pad"><div class="li"><div class="g">${esc(t.name)}<small>${range(t.start, t.end)}，共 ${t.days.length} 天</small></div></div>${t.cur === 'TWD' ? '' : `<div class="li"><div class="g">1 ${c} ＝ ${t.rate} 台幣<small>新帳目用這個匯率，改了不影響舊帳</small></div></div>`}<div class="li"><div class="g">預算<small>${fmt(t.budget, t.cur)}${t.cur === 'TWD' ? '' : '，約 ' + nt(t.budget * t.rate)}</small></div></div>${g || t.archived ? '' : '<button class="btn wide" data-a="tripEdit" style="margin-top:10px">修改旅程</button>'}</section>
       ${t.cur === 'TWD' ? '' : `<section><h2>主要顯示的貨幣</h2>${seg('main', mainCur(), [['TWD', '台幣'], [t.cur, c]])}</section>`}
-      <section><h2>旅伴 ${add('mem', '＋ 新增')}</h2><div class="card pad">${t.members.map(m => `<div class="li">${face(m)}<div class="g">${esc(m.n)}${m.id === t.me ? '（我）' : ''}</div>${edit('mem', m.id, '修改 ' + m.n)}</div>`).join('')}</div></section>
+      <section><h2>旅伴 ${add('mem', '＋ 新增')}</h2><div class="card pad">${t.members.map(m => `<div class="li">${face(m)}<div class="g">${esc(m.n)}${m.id === t.me ? '（我）' : ''}</div>${ro() ? '' : `<button class="btn sm" data-a="mem" data-id="${esc(m.id)}" aria-label="${m.id === t.me ? '換頭像，' : ''}修改 ${esc(m.n)}">${m.id === t.me ? '換頭像' : '修改'}</button>`}</div>`).join('')}</div></section>
       <section class="card pad" style="background:var(--yellow-l)"><p>邀請碼，傳給旅伴就能加入</p><div class="row" style="align-items:center;justify-content:space-between"><b style="font-size:28px">${esc(t.code)}</b><span class="row"><button class="btn" data-a="copy" data-v="${esc(t.code)}">複製</button>${navigator.share ? '<button class="btn" data-a="share">傳給旅伴</button>' : ''}</span></div></section>
       <section><h2>其他</h2><div class="row"><button class="btn sm" data-a="export">下載行程檔</button>${g ? '' : `<button class="btn sm" data-a="archive">${t.archived ? '解除封存' : '封存旅程'}</button>`}<button class="btn sm" data-a="leave">從我的清單移除</button></div></section>`;
   },
@@ -238,8 +240,14 @@ function render(top) {
 /* ── 彈出視窗 ── */
 const field = (l, k, v, type = 'text', x = '') => `<label class="f"><span>${l}</span><input id="f-${esc(k)}" data-f="${esc(k)}" type="${type}" value="${esc(v)}" ${x}></label>`;
 const area = (l, k, v, x = '') => `<label class="f"><span>${l}</span><textarea data-f="${k}" rows="5" ${x}>${esc(v)}</textarea></label>`;
-const chips = (k, o, v) => `<div class="chips">${o.map(([a, b]) => `<button type="button" data-a="set" data-k="${k}" data-v="${esc(a)}" aria-pressed="${Array.isArray(v) ? v.includes(a) : v === a}">${esc(b)}</button>`).join('')}</div>`;
-const mems = (extra = []) => [...T().members, ...extra.filter(k => k && !T().members.some(m => m.id === k)).map(k => ({ id: k, ...M(k) }))].map(m => [m.id, (m.a ? '' : m.e + ' ') + m.n]);
+const chips = (k, o, v) => `<div class="chips">${o.map(([a, b, pic]) => `<button type="button" data-a="set" data-k="${k}" data-v="${esc(a)}" aria-pressed="${Array.isArray(v) ? v.includes(a) : v === a}">${pic || ''}${esc(b)}</button>`).join('')}</div>`;
+const who = m => [m.id, (m.a ? '' : m.e + ' ') + m.n, m.a ? face(m, 'av xs') : ''];
+// 選頭像：照片（相簿或直接拍）或圖示。k 是圖示存放的欄位
+const avatarPick = (d, k) => {
+  const ph = d.blob ? URL.createObjectURL(d.blob) : d.a ? img(d.a) : '', f = (t, x = '') => `<label class="btn sm">${t}<input type="file" accept="image/*" ${x} data-file="mem" hidden></label>`;
+  return `<span class="lab">頭像</span><div class="photo"><span class="av xl">${ph ? `<img src="${esc(ph)}" alt="">` : esc(d[k])}</span>${f(ph ? '換照片' : '選照片')}${f('拍照', 'capture="user"')}${ph ? '<button type="button" class="btn sm" data-a="photoDel">改用圖示</button>' : ''}</div>${ph ? '' : chips(k, EMOJIS.map(x => [x, x]), d[k])}`;
+};
+const mems = (extra = []) => [...T().members, ...extra.filter(k => k && !T().members.some(m => m.id === k)).map(k => ({ id: k, ...M(k) }))].map(who);
 const curs = t => Object.entries(CUR).map(([k, v]) => [k, v[0]]);
 const place = d => `<details class="fold" data-open="sp" ${U.open.sp || d.sp.name ? 'open' : ''}><summary>地點、導航與電話</summary><div>${Object.keys(T().spots).length ? `<label class="f"><span>用已經存過的地點</span><select data-pick="spot"><option value="">自己填</option>${Object.entries(T().spots).map(([k, s]) => `<option value="${esc(k)}" ${d.spot === k ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : ''}${field('地點名稱', 'sp.name', d.sp.name)}${field('MapCode', 'sp.mc', d.sp.mc)}${field('電話', 'sp.tel', d.sp.tel, 'tel')}${field('地址', 'sp.addr', d.sp.addr)}${field('地點備註', 'sp.note', d.sp.note)}</div></details>`;
 const conv = d => !+d.amt || d.cur === 'TWD' ? '' : `約 ${nt(d.amt * d.rate)}（匯率 ${+(+d.rate).toFixed(4)}）`;
@@ -279,22 +287,22 @@ const SH = {
   settle: d => ['記一筆還款', `<span class="lab">誰還的</span>${chips('from', mems(), d.from)}<span class="lab">還給誰</span>${chips('to', mems(), d.to)}${field('金額（台幣）', 'amt', d.amt, 'number', 'inputmode="decimal"')}${field('日期', 'date', d.date, 'date')}`, '儲存'],
   newTrip(d) {
     return ['建立新旅程', `<span class="lab">從哪裡開始</span>${chips('from', [['', '空白行程'], ...(has() ? [['copy', '複製「' + T().name + '」']] : []), ['file', '用行程檔']], d.from)}${d.from === 'file' ? `<label class="btn wide y" style="margin-bottom:12px">${d.file ? '已選：' + esc(d.file.name) : '選擇行程檔'}<input type="file" accept=".json,application/json" data-file="trip" hidden></label>` : d.from ? '<p class="soft" style="margin-bottom:12px">會複製行程、地點、清單和旅伴名單，日期自動往後推。帳目和牌局不會複製。</p>' : ''}
-      ${field('旅程名稱', 'name', d.name, 'text', 'placeholder="例：首爾五日"')}<div class="two">${field('出發', 'start', d.start, 'date')}${field('回來', 'end', d.end, 'date')}</div><span class="lab">當地貨幣</span>${chips('cur', curs(), d.cur)}${d.cur === 'TWD' ? '' : field(`1 ${CUR[d.cur][0]}等於多少台幣（請改成你換到的匯率）`, 'rate', d.rate, 'number', 'step="any" inputmode="decimal"')}${field(`預算（${CUR[d.cur][0]}，可以不填）`, 'budget', d.budget, 'number', 'inputmode="numeric"')}${field('你的名字', 'me', d.me)}<span class="lab">你的圖示</span>${chips('emoji', EMOJIS.map(x => [x, x]), d.emoji)}`, '建立'];
+      ${field('旅程名稱', 'name', d.name, 'text', 'placeholder="例：首爾五日"')}<div class="two">${field('出發', 'start', d.start, 'date')}${field('回來', 'end', d.end, 'date')}</div><span class="lab">當地貨幣</span>${chips('cur', curs(), d.cur)}${d.cur === 'TWD' ? '' : field(`1 ${CUR[d.cur][0]}等於多少台幣（請改成你換到的匯率）`, 'rate', d.rate, 'number', 'step="any" inputmode="decimal"')}${field(`預算（${CUR[d.cur][0]}，可以不填）`, 'budget', d.budget, 'number', 'inputmode="numeric"')}${field('你的名字', 'me', d.me)}${avatarPick(d, 'emoji')}`, '建立'];
   },
   tripEdit: d => ['修改旅程', field('旅程名稱', 'name', d.name) + `<div class="two">${field('出發', 'start', d.start, 'date')}${field('回來', 'end', d.end, 'date')}</div><span class="lab">當地貨幣</span>${chips('cur', curs(), d.cur)}` + (d.cur === 'TWD' ? '' : field(`1 ${CUR[d.cur]?.[0] || d.cur}等於多少台幣`, 'rate', d.rate, 'number', 'step="any" inputmode="decimal"') + '<p class="soft" style="margin:-8px 0 14px">只影響之後新增的帳，已記的帳維持當時匯率。</p>') + field(`預算（${CUR[d.cur]?.[0] || d.cur}）`, 'budget', d.budget, 'number', 'inputmode="numeric"'), '儲存'],
   join(d) {
     if (!d.trip) return ['加入旅程', field('邀請碼', 'code', d.code, 'text', 'autocapitalize="characters" autocomplete="off" style="font-size:26px;letter-spacing:3px;text-transform:uppercase"'), '查詢'];
-    return ['加入「' + d.trip.name + '」', `<p class="soft">${d.trip.start_date && d.trip.end_date ? range(d.trip.start_date, d.trip.end_date) : ''}</p><span class="lab" style="margin-top:12px">你是哪一位？</span>${chips('pick', [...d.trip.members.map(m => [m.id, (m.avatar_url ? '' : m.emoji + ' ') + m.name]), ['new', '＋ 都不是，新增我']], d.pick)}${d.pick === 'new' ? field('你的名字', 'name', d.name) + `<span class="lab">你的圖示</span>${chips('emoji', EMOJIS.map(x => [x, x]), d.emoji)}` : ''}`, '加入'];
+    return ['加入「' + d.trip.name + '」', `<p class="soft">${d.trip.start_date && d.trip.end_date ? range(d.trip.start_date, d.trip.end_date) : ''}</p><span class="lab" style="margin-top:12px">你是哪一位？</span>${chips('pick', [...d.trip.members.map(m => who({ id: m.id, n: m.name, e: m.emoji, a: m.avatar_url })), ['new', '＋ 都不是，新增我']], d.pick)}${d.pick === 'new' ? field('你的名字', 'name', d.name) + avatarPick(d, 'emoji') : ''}`, '加入'];
   },
   mem(d) {
-    const mine = d.id && d.id === T().me, ph = d.blob ? URL.createObjectURL(d.blob) : d.a ? img(d.a) : '';
-    return [d.id ? '修改旅伴' : '新增旅伴', `${d.id ? '' : '<p class="soft" style="margin-bottom:10px">不需要對方使用 App，也能幫他記帳。</p>'}${field('名字', 'n', d.n)}<div class="photo"><span class="av xl">${ph ? `<img src="${esc(ph)}" alt="">` : esc(d.e)}</span><label class="btn sm">${ph ? '換照片' : '用照片當頭像'}<input type="file" accept="image/*" data-file="mem" hidden></label>${ph ? '<button type="button" class="btn sm" data-a="photoDel">改用圖示</button>' : ''}</div>${ph ? '' : `<span class="lab">圖示</span>${chips('e', EMOJIS.map(x => [x, x]), d.e)}`}${d.id && !mine ? '<button type="button" class="btn sm" data-a="setMe" style="margin-bottom:14px">這個人是我</button>' : ''}`, '儲存', d.id && !mine && !guest()];
+    const mine = d.id && d.id === T().me;
+    return [d.id ? '修改旅伴' : '新增旅伴', `${d.id ? '' : '<p class="soft" style="margin-bottom:10px">不需要對方使用 App，也能幫他記帳。</p>'}${field('名字', 'n', d.n)}${avatarPick(d, 'e')}${d.id && !mine ? '<button type="button" class="btn sm" data-a="setMe" style="margin-bottom:14px">這個人是我</button>' : ''}`, '儲存', d.id && !mine && !guest()];
   },
-  memShow(d) { const a = exps().filter(e => e.by === d.id), n = C.nets(T())[d.id] || 0; return [M(d.id).n, `<div class="show">${face(M(d.id), 'av xl')}<p>${d.id === T().me ? '這是我' : ''}</p></div><div class="two"><div class="card">先付了<b class="num">${nt(sum(a, e => e.twd))}</b><span class="soft">${a.length} 筆</span></div><div class="card">${n > .5 ? '可收回' : n < -.5 ? '要付出' : '餘額'}<b class="num">${nt(Math.abs(n))}</b></div></div>`]; },
-  crop: () => ['調整頭像', '<p class="soft">拖曳移動，用下面的滑桿放大</p><canvas id="cv" width="480" height="480"></canvas><input type="range" id="zoom" min="1" max="4" step="0.01" value="1" aria-label="放大">', '使用這張'],
+  memShow(d) { const a = exps().filter(e => e.by === d.id), n = C.nets(T())[d.id] || 0; return [M(d.id).n, `<div class="show">${face(M(d.id), 'av xl')}<p>${d.id === T().me ? '這是我' : ''}</p></div><div class="two"><div class="card">先付了<b class="num">${nt(sum(a, e => e.twd))}</b><span class="soft">${a.length} 筆</span></div><div class="card">${n > .5 ? '可收回' : n < -.5 ? '要付出' : '餘額'}<b class="num">${nt(Math.abs(n))}</b></div></div>${ro() ? '' : `<button type="button" class="btn wide" data-a="mem" data-id="${esc(d.id)}" style="margin-top:14px">換頭像或改名字</button>`}`]; },
+  crop: () => ['調整頭像', '<p class="soft">拖曳移動，兩指或滑桿放大</p><canvas id="cv" width="480" height="480"></canvas><input type="range" id="zoom" min="1" max="4" step="0.01" value="1" aria-label="放大">', '使用這張'],
   one: d => [d.title, (d.html || '') + field(d.label, 'v', d.v, d.type || 'text', d.x || ''), d.btn || '新增'],
   packAdd: d => ['新增行李', field('項目名稱', 'name', d.name) + field('圖示（可不填）', 'emoji', d.emoji) + `<span class="lab">分類</span>${chips('cat', ['證件', '電子', '藥品', '盥洗', '衣物', '雜項', '自訂'].map(x => [x, x]), d.cat)}`, '新增'],
-  gPl: d => ['新增玩家', (d.can.length ? `<span class="lab">旅伴（可以選好幾位）</span>${chips('sel', d.can.map(m => [m.id, (m.a ? '' : m.e + ' ') + m.n]), d.sel)}` : '<p class="soft" style="margin-bottom:12px">旅伴都已經加入了</p>') + field('其他人的名字', 'name', d.name, 'text', 'placeholder="不是旅伴也可以加"'), '加入'],
+  gPl: d => ['新增玩家', (d.can.length ? `<span class="lab">旅伴（可以選好幾位）</span>${chips('sel', d.can.map(who), d.sel)}` : '<p class="soft" style="margin-bottom:12px">旅伴都已經加入了</p>') + field('其他人的名字', 'name', d.name, 'text', 'placeholder="不是旅伴也可以加"'), '加入'],
   round(d) { const n = winSum(d); return [d.id ? '修改這一局' : '記一局', `<p class="soft">選了贏家，分數會用其他人的分數自動算。</p>${d.players.map(p => { const w = d.win === p.id, o = d.out[p.id], x = pn(p), dis = w || o ? 'disabled' : '', id = esc(p.id), st = (n, l, t) => `<button type="button" class="btn" data-a="gStep" data-id="${id}" data-n="${n}" aria-label="${esc(x.n)}${l}" ${dis}>${t}</button>`; return `<div class="gr${w ? ' win' : ''}${o ? ' out' : ''}"><div>${face(x)}<span style="flex:1;font-size:18px">${esc(x.n)}</span><button type="button" class="btn" data-a="gWin" data-id="${id}" aria-pressed="${w}">贏家</button><button type="button" class="btn" data-a="gOut" data-id="${id}" aria-pressed="${!!o}">沒上場</button></div><div class="pad4">${st('flip', '正負切換', '±')}${st(-1, '減 1 分', '−')}<input id="f-s-${id}" class="num" data-f="s.${id}" type="number" value="${esc(d.s[p.id] ?? '')}" placeholder="0" aria-label="${esc(x.n)}的分數" ${w || o ? 'readonly' : ''}>${st(1, '加 1 分', '＋')}</div></div>`; }).join('')}<p id="gsum" style="padding:12px 0" class="${n ? 'neg' : 'pos'}">${sumTxt(n)}</p>`, '儲存', d.id]; },
   show: d => ['給對方看', `<div class="show"><b>${esc(d.x)}</b><p style="font-size:20px;margin-top:14px">${esc(d.y)}</p></div>`],
   photo: d => ['照片', `<img class="full" src="${esc(img(d.v))}" alt="照片">`],
@@ -308,9 +316,9 @@ function sheet(k, d) {
   if (!dlg.open) dlg.showModal(); if (!tip.hidden) placeTip(); dlg.scrollTop = y;
 }
 const fail = m => { $('#err').innerHTML = `<p class="err" role="alert">${esc(m)}</p>`; $('#err').scrollIntoView({ block: 'nearest' }); return false; };
-const close = () => { if (dlg.open) dlg.close(); U.sheet = null; };
+const close = () => { if (dlg.open) dlg.close(); U.sheet = null; }, leave = () => U.sheet === 'crop' ? sheet(...U.d.back) : close();   // 取消裁切要回到原本的表單，填好的資料才不會不見
 // 提示要蓋在彈出視窗上面，所以視窗開著時放進視窗，關掉再放回頁面（視窗重畫會清掉內容，因此固定記住這個元素）
-const tip = $('#toast'), placeTip = () => (dlg.open ? dlg : document.body).append(tip); dlg.addEventListener('close', placeTip);
+const tip = $('#toast'), placeTip = () => (dlg.open ? dlg : document.body).append(tip); dlg.addEventListener('close', placeTip); dlg.addEventListener('cancel', e => { if (U.sheet === 'crop') { e.preventDefault(); leave(); } });
 let tm; function toast(m, undo, label = '復原') { U.undo = undo || null; const t = tip; t.innerHTML = `<span>${esc(m)}</span>${undo ? `<button data-a="undo">${label}</button>` : '<span></span>'}`; t.hidden = false; placeTip(); clearTimeout(tm); tm = setTimeout(() => t.hidden = true, undo ? 7000 : 3200); }
 const sure = (title, text, ok, fn) => sheet('sure', { title, text, ok, fn });
 const newExp = o => ({ name: '', amt: '', cur: T().cur, rate: T().cur === 'TWD' ? 1 : T().rate, cat: '餐飲', by: me(), mode: T().members.length > 1 ? 'equal' : 'own', parts: T().members.map(m => m.id), date: today(), time: now(), pay: '現金', store: '', note: '', photo: '', created: me(), ...o });
@@ -331,7 +339,7 @@ async function keepPhoto(blob, folder) { const path = `${folder}/${Date.now()}-$
 const FILES = {
   async exp(f) { U.d.blob = await shrink(f, 1568, 1568, .72); sheet(); },
   async scan(f) { const blob = await shrink(f, 1568, 1568, .72); U.sheet = 'scan'; U.d = { blob }; scan(); },
-  async mem(f) { const back = U.d, b = await createImageBitmap(f, { imageOrientation: 'from-image' }); sheet('crop', { b, x: 0, y: 0, z: 1, back }); drawCrop(); },
+  async mem(f) { const back = [U.sheet, U.d], b = await createImageBitmap(f, { imageOrientation: 'from-image' }); sheet('crop', { b, x: 0, y: 0, z: 1, back }); drawCrop(); },
   async cover(f) { const p = await keepPhoto(await shrink(f, 1200, 675, .85), 'covers'); if (await act(t => { t.covers = [p.url, ...(t.covers || []).slice(1)]; }, '封面已更新')) p.send(); },
   async trip(f) { const j = JSON.parse(await f.text()); if (!Array.isArray(j.docs) || !j.start || !j.end) return toast('這不是行程檔'); Object.assign(U.d, { file: { name: f.name, ...j }, name: U.d.name || j.name || '', start: j.start, end: j.end, cur: CUR[j.currency] ? j.currency : U.d.cur, rate: j.rate || CUR[j.currency]?.[2] || U.d.rate, budget: j.budget || U.d.budget }); U.d.file.name = f.name; sheet(); }
 };
@@ -378,9 +386,10 @@ const SV = {
     if (d.from === 'file' && !d.file) return fail('請先選擇行程檔'); if (!d.name.trim()) return fail('請填旅程名稱'); const bad = badDates(d); if (bad) return fail(bad); if (!(+d.rate > 0)) return fail('匯率要大於 0'); if (!d.me.trim()) return fail('請填你的名字');
     const id = uid('trip'), my = uid('mb'), src = d.from === 'copy' ? T() : d.from === 'file' ? C.build({ trip: { start_date: d.file.start, end_date: d.file.end, currency: d.file.currency }, doc: Object.fromEntries(d.file.docs.map(x => [x.id, x])) }) : null;
     const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+    const p = d.blob ? await keepPhoto(d.blob, 'avatars') : null;
     await api.create({ trip: { id, name: d.name.trim(), start_date: d.start, end_date: d.end, budget: +d.budget || 0, rate: d.cur === 'TWD' ? 1 : +d.rate, currency: d.cur, invite_code: code, ...(d.from === 'file' && /^art\/[\w-]+\.svg$/.test(d.file.cover || '') ? { cover_photos: [new URL(d.file.cover, location).href] } : {}) },
-      me: { id: my, name: d.me.trim(), emoji: d.emoji }, others: d.from === 'copy' ? T().members.filter(m => m.id !== T().me).map(m => ({ id: uid('mb'), name: m.n, emoji: m.e, avatar_url: m.a || null })) : [], docs: src ? C.copyDocs(src, d.start, d.end, d.from === 'file') : [] });
-    await openTrip(id); loadList(); location.hash = 'plan'; toast('旅程已建立'); return true;
+      me: { id: my, name: d.me.trim(), emoji: d.emoji, avatar_url: p ? p.url : null }, others: d.from === 'copy' ? T().members.filter(m => m.id !== T().me).map(m => ({ id: uid('mb'), name: m.n, emoji: m.e, avatar_url: m.a || null })) : [], docs: src ? C.copyDocs(src, d.start, d.end, d.from === 'file') : [] });
+    await openTrip(id); p?.send(); loadList(); location.hash = 'plan'; toast('旅程已建立'); return true;
   },
   tripEdit(d) {
     if (!d.name.trim()) return fail('請填旅程名稱'); const bad = badDates(d); if (bad) return fail(bad); if (d.cur !== 'TWD' && !(+d.rate > 0)) return fail('匯率要大於 0');
@@ -390,11 +399,11 @@ const SV = {
   async join(d) {
     if (!d.trip) { const code = d.code.trim().toUpperCase(); if (!code) return fail('請輸入邀請碼'); const t = await api.preview(code); if (!t) return fail('找不到這個邀請碼'); Object.assign(d, { code, trip: t, pick: t.members.length ? '' : 'new', name: '', emoji: EMOJIS[0] }); sheet(); return false; }
     if (!d.pick) return fail('請選你是哪一位'); const isNew = d.pick === 'new'; if (isNew && !d.name.trim()) return fail('請填你的名字'); const id = isNew ? uid('mb') : d.pick;
-    await api.join(d.code, id); if (isNew) await api.addMember(d.trip.id, { id, name: d.name.trim(), emoji: d.emoji });
-    await openTrip(d.trip.id); loadList(); location.hash = 'today'; toast('已加入 ' + d.trip.name); return true;
+    await api.join(d.code, id); const p = isNew && d.blob ? await keepPhoto(d.blob, 'avatars') : null; if (isNew) await api.addMember(d.trip.id, { id, name: d.name.trim(), emoji: d.emoji, avatar_url: p ? p.url : null });
+    await openTrip(d.trip.id); p?.send(); loadList(); location.hash = 'today'; toast('已加入 ' + d.trip.name); return true;
   },
   async mem(d) { if (!d.n.trim()) return fail('請填名字'); let p = null; if (d.blob) p = await keepPhoto(d.blob, 'avatars'); const ok = await act(t => { const x = { id: d.id || uid('mb'), n: d.n.trim(), e: d.e, a: p ? p.url : d.a }; upsert(t.members, x); }, '已儲存'); if (ok && p) p.send(); return ok; },
-  async crop(d) { const c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage($('#cv'), 0, 0, 320, 320); d.back.blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); sheet('mem', d.back); return false; },
+  async crop(d) { const c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage($('#cv'), 0, 0, 320, 320); d.back[1].blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); sheet(...d.back); return false; },
   one(d) { const v = d.v.trim(); if (!v) return fail('請填內容'); return d.fn(v); },
   async packAdd(d) { const name = d.name.trim(); if (!name) return fail('請填項目名稱'); if (packGroups().some(g => g[1].some(i => i.name === name))) return fail('已經有這一項了'); await saveUpack({ ...upack, hiddenItems: upack.hiddenItems || [], customItems: [...(upack.customItems || []), { emoji: d.emoji.trim() || '📦', name, cat: d.cat }] }, '已新增'); return true; },
   gPl(d) { const n = d.name.trim(); if (!d.sel.length && !n) return fail('請選旅伴或填名字'); if (n && G().players.some(p => pn(p).n === n)) return fail('已經有同名的玩家'); return act(t => { const g = G(t); d.sel.forEach(id => { const m = M(id); g.players.push({ id: uid('gp'), ref: id, n: m.n, e: m.e }); }); if (n) g.players.push({ id: uid('gp'), n, e: '' }); }, `已加入 ${d.sel.length + (n ? 1 : 0)} 位玩家`); },
@@ -452,7 +461,7 @@ const A = {
   upgrade: () => sheet('one', { title: '改成正式帳號', html: '<label class="f"><span>信箱</span><input data-f="mail" type="email" autocomplete="email"></label>', mail: '', label: '密碼（至少 6 個字）', v: '', type: 'password', x: 'autocomplete="new-password"', btn: '設定', async fn(v) { if (!U.d.mail.trim() || v.length < 6) return fail('請填信箱，密碼至少 6 個字'); const { error } = await sb.auth.updateUser({ email: U.d.mail.trim(), password: v }); if (error) return fail(authZh(error.message)); toast('已寄出確認信，點了信裡的連結就完成'); return true; } }),
   logout() { const n = sync.pending(); sure('登出', n ? `還有 ${n} 項修改沒有上傳，登出會不見。請先連上網路再登出。` : guest() ? '免註冊的身分登出後就找不回來，要重新用邀請碼加入。' : '手機裡的離線資料會清除，重新登入就會再下載。', n ? '仍要登出' : '登出', async () => { unwatch?.(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); return true; }); },
   net: () => sheet('net'), async retry() { close(); await sync.retry(); toast(sync.failed.length ? '仍然沒有存進去' : '都存進去了'); }, async discard() { await sync.discard(); close(); toast('已放棄'); }, async syncNow() { close(); await sync.sync(); toast(sync.online ? '已同步' : '連不上網路'); },
-  close, undo() { const f = U.undo; tip.hidden = true; f?.(); }, async copy(b) { try { await navigator.clipboard.writeText(b.v); toast('已複製 ' + b.v); } catch { toast('無法自動複製，請長按文字：' + b.v); } },
+  close: leave, undo() { const f = U.undo; tip.hidden = true; f?.(); }, async copy(b) { try { await navigator.clipboard.writeText(b.v); toast('已複製 ' + b.v); } catch { toast('無法自動複製，請長按文字：' + b.v); } },
   ui(b) { if (b.k === 'main') ls('tripCurrency_' + T().id, b.v); else U[b.k] = b.v; if (b.k === 'by') U.sort = null; render(); },
   set(b) {
     const d = U.sheet === 'scan' ? U.d.r : U.d, flip = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
@@ -508,7 +517,15 @@ document.addEventListener('change', async e => {
   else if (s.file && t.files[0]) { const f = t.files[0]; t.value = ''; try { await FILES[s.file](f); } catch (x) { toast('這個檔案讀不出來：' + x.message); } }
 });
 document.addEventListener('toggle', e => { const k = e.target.dataset?.open; if (k) U.open[k] = e.target.open; }, true);
-let grab = null; document.addEventListener('pointerdown', e => { if (e.target.id === 'cv') { grab = [e.clientX - U.d.x / 1.6, e.clientY - U.d.y / 1.6]; e.preventDefault(); } }); document.addEventListener('pointermove', e => { if (grab && U.sheet === 'crop') { U.d.x = (e.clientX - grab[0]) * 1.6; U.d.y = (e.clientY - grab[1]) * 1.6; drawCrop(); } }); document.addEventListener('pointerup', () => grab = null);
+// 裁切頭像：一指移動、兩指放大
+const pts = new Map(); document.addEventListener('pointerdown', e => { if (e.target.id === 'cv') { pts.set(e.pointerId, [e.clientX, e.clientY]); e.preventDefault(); } });
+document.addEventListener('pointermove', e => {
+  const o = pts.get(e.pointerId), d = U.d; if (!o || U.sheet !== 'crop') return; const n = [e.clientX, e.clientY], s = 480 / $('#cv').clientWidth, far = p => { const [q] = [...pts].filter(x => x[0] !== e.pointerId).map(x => x[1]); return Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; };
+  if (pts.size > 1) { d.z = Math.max(1, Math.min(4, d.z * far(n) / far(o))); $('#zoom').value = d.z; } else { d.x += (n[0] - o[0]) * s; d.y += (n[1] - o[1]) * s; }
+  pts.set(e.pointerId, n); drawCrop();
+}); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, e => pts.delete(e.pointerId));
+// 電腦上可以把收據照片拖進「記一筆」
+document.addEventListener('dragover', e => { if (U.sheet === 'exp') e.preventDefault(); }); document.addEventListener('drop', async e => { if (U.sheet !== 'exp') return; e.preventDefault(); const f = [...e.dataTransfer.files].find(x => x.type.startsWith('image/')); if (f && !U.d.id) try { await FILES.scan(f); } catch (x) { toast('這個檔案讀不出來：' + x.message); } });
 addEventListener('hashchange', () => { if (dlg.open) close(); U.sort = null; if (view() === 'game') loadOldGame(); if (view() === 'trips') loadList(); render(1); });
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG' && !e.target.closest('#dlg')) e.target.replaceWith(Object.assign(document.createElement('small'), { textContent: '照片' })); }, true);
 addEventListener('unhandledrejection', e => { console.error(e.reason); toast('發生問題：' + (e.reason?.message || e.reason)); });
