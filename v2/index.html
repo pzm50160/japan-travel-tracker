@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>旅遊記帳</title>
+<meta name="theme-color" content="#FFFCF6">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="旅遊記帳">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="nonav">
+<header><div class="col"><button id="tripBtn" data-a="trips">旅遊記帳</button><button class="net" id="net" data-a="net"></button></div></header>
+<div id="offBar"></div>
+<main class="col" id="app"><p class="soft">載入中</p></main>
+<nav aria-label="主選單"><div class="col" id="nav"></div></nav>
+<input type="file" accept="image/*" id="coverFile" data-file="cover" hidden>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="supabase.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

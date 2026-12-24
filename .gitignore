@@ -2,3 +2,8 @@
 邀請碼備份.txt
 旅程清單.txt
 旅程建立者.txt
+
+tests/node_modules/
+tests/package-lock.json
+行程檔/
+帳號對應.txt

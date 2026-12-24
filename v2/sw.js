@@ -1,0 +1,27 @@
+// 離線快取：程式檔案全部存在手機裡，打開時直接用；背景檢查到新版才整批換掉。
+// 新增程式檔案時，要加進這個清單。
+const FILES = ['./', 'app.css', 'app.js', 'api.js', 'config.js', 'core.js', 'data.js', 'sync.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg'];
+const APP = 'trip-v2-app', FONT = 'trip-v2-font', PHOTO = 'trip-v2-photo', MAX = 300;
+const fresh = () => Promise.all(FILES.map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status); return [f, r]; }));
+const save = async a => { const c = await caches.open(APP); for (const [f, r] of a) await c.put(f, r); };
+self.addEventListener('install', e => e.waitUntil(fresh().then(save).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// 全部下載成功才替換，避免新舊程式混在一起
+async function check() {
+  const c = await caches.open(APP), a = await fresh(); let diff = false;
+  for (const [f, r] of a) { const old = await c.match(f); if (!old || await old.text() !== await r.clone().text()) { diff = true; break; } }
+  if (diff) { await save(a); for (const w of await self.clients.matchAll()) w.postMessage('new'); }
+}
+self.addEventListener('message', e => { if (e.data === 'check') e.waitUntil(check().catch(() => {})); });
+async function keep(name, req, max) {
+  const c = await caches.open(name), hit = await c.match(req.url); if (hit) return hit;
+  const r = await fetch(req.url, { mode: 'cors', credentials: 'omit' });
+  if (r.ok) { await c.put(req.url, r.clone()); if (max) { const k = await c.keys(); if (k.length > max) await c.delete(k[0]); } }
+  return r;
+}
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET') return;
+  if (u.origin === location.origin) { if (!u.pathname.startsWith(new URL('./', location).pathname)) return; return e.respondWith(caches.open(APP).then(c => c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true })).then(r => r || fetch(e.request))); }
+  if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) return e.respondWith(keep(FONT, e.request));
+  if (e.request.destination === 'image' && u.pathname.includes('/storage/v1/object/public/')) e.respondWith(keep(PHOTO, e.request, MAX).catch(() => fetch(e.request)));
+});

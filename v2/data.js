@@ -1,0 +1,109 @@
+// 固定的選項與預設內容（跟程式邏輯分開，要改內容改這裡）
+export const CATS = ['餐飲', '超市', '交通', '住宿', '購物', '門票', '藥品', '其他'];
+export const PAYS = ['現金', '信用卡', 'PayPay', 'Suica', 'iD'];
+export const EMOJIS = ['😊', '😎', '🧑', '👩', '👦', '👧', '🧑‍💻', '👩‍🦱', '🧔', '👱', '🙋', '🎒'];
+export const TRANSPORT = { 飛機: 'sky', 自駕: 'coral', 巴士: 'green', JR: 'yellow', 地下鐵: 'sky', 市電: 'green', 纜車: 'yellow', 計程車: 'yellow', 步行: 'paper', 專車: 'coral', 破冰船: 'sky', 導覽車: 'green' };
+// 依當地貨幣給的預設內容；沒有的國家就是空的，使用者可以自己加
+export const PHRASES = { JPY: [
+  { when: '飯店、餐廳、活動報到', jp: '予約しています。', zh: '我有預約。' }, { when: '計程車', jp: 'この住所までお願いします。', zh: '請載我到這個地址。' },
+  { when: '結帳', jp: 'カードは使えますか？', zh: '可以刷卡嗎？' }, { when: '餐廳', jp: 'おすすめは何ですか？', zh: '有什麼推薦的？' },
+  { when: '便利商店', jp: 'トイレを借りてもいいですか？', zh: '可以借用廁所嗎？' }, { when: '加油站', jp: 'レギュラー満タンでお願いします。', zh: '一般汽油，加滿。' },
+  { when: '緊急', jp: '助けてください。', zh: '請幫幫我。' }, { when: '緊急', jp: '救急車を呼んでください。', zh: '請幫我叫救護車。' }] };
+export const CONTACTS = { JPY: [{ n: '警察', num: '110', p: '車禍一定要報警，保險理賠需要事故證明', red: true }, { n: '救護車・消防', num: '119', p: '受傷、急病、火災', red: true }, { n: 'JNTO 訪日外國人熱線', num: '050-3816-2787', p: '24 小時，有中文' }] };
+
+export const PACK_BASE = [
+  { emoji:'🛂', name:'護照 / 身份證', cat:'證件', luggage:'carry' },
+  { emoji:'🎫', name:'機票 / 訂房確認', cat:'證件', luggage:'carry' },
+  { emoji:'💳', name:'信用卡 / 現金', cat:'證件', luggage:'carry' },
+  { emoji:'🪪', name:'電子簽證', cat:'證件', luggage:'carry' },
+  { emoji:'🚗', name:'國際駕照', cat:'證件', luggage:'carry' },
+  { emoji:'📂', name:'護照影本 / 備用大頭照', cat:'證件', luggage:'carry' },
+  { emoji:'📱', name:'手機 + 充電線', cat:'電子', luggage:'carry' },
+  { emoji:'🔋', name:'行動電源', cat:'電子', luggage:'carry', note:'❌ 不可託運' },
+  { emoji:'🔌', name:'充電頭（豆腐頭）', cat:'電子' },
+  { emoji:'🎧', name:'耳機', cat:'電子' },
+  { emoji:'📷', name:'相機 + 記憶卡', cat:'電子' },
+  { emoji:'🔌', name:'萬用轉接頭', cat:'電子' },
+  { emoji:'📌', name:'SIM 卡針', cat:'電子' },
+  { emoji:'🤳', name:'自拍棒', cat:'電子' },
+  { emoji:'📶', name:'Wi-Fi 分享器 / 上網卡', cat:'電子' },
+  { emoji:'💻', name:'筆電', cat:'電子' },
+  { emoji:'💊', name:'暈車藥', cat:'藥品' },
+  { emoji:'💊', name:'止痛藥', cat:'藥品' },
+  { emoji:'💊', name:'腸胃藥', cat:'藥品' },
+  { emoji:'💊', name:'過敏藥', cat:'藥品' },
+  { emoji:'💊', name:'感冒藥', cat:'藥品' },
+  { emoji:'🩹', name:'OK繃 / 急救包', cat:'藥品' },
+  { emoji:'🪥', name:'牙刷 + 牙膏', cat:'盥洗' },
+  { emoji:'🧴', name:'洗髮精 / 沐浴乳', cat:'盥洗' },
+  { emoji:'🧴', name:'洗面乳 / 卸妝', cat:'盥洗' },
+  { emoji:'🪮', name:'梳子', cat:'盥洗' },
+  { emoji:'🧻', name:'濕紙巾 / 衛生紙', cat:'盥洗' },
+  { emoji:'🏖️', name:'毛巾', cat:'盥洗' },
+  { emoji:'💄', name:'化妝水 / 乳液 / 護唇膏', cat:'盥洗' },
+  { emoji:'👓', name:'隱形眼鏡 / 眼鏡', cat:'盥洗' },
+  { emoji:'🦟', name:'防蚊液', cat:'盥洗' },
+  { emoji:'🩸', name:'衛生棉（女性用品）', cat:'盥洗' },
+  { emoji:'🪒', name:'刮鬍刀（男）', cat:'盥洗', luggage:'check', note:'⚠️ 建議託運' },
+  { emoji:'🪞', name:'隨身鏡子', cat:'盥洗' },
+  { emoji:'😷', name:'口罩', cat:'盥洗' },
+  { emoji:'👙', name:'內衣褲（多帶幾件）', cat:'衣物' },
+  { emoji:'🧦', name:'襪子', cat:'衣物' },
+  { emoji:'😴', name:'睡衣', cat:'衣物' },
+  { emoji:'🩴', name:'室內拖鞋', cat:'衣物' },
+  { emoji:'👕', name:'日常衣物', cat:'衣物' },
+  { emoji:'☂️', name:'摺疊傘', cat:'雜項' },
+  { emoji:'🔒', name:'行李箱鎖', cat:'雜項', luggage:'check', note:'⚠️ 建議託運' },
+  { emoji:'🛍️', name:'摺疊購物袋 / 塑膠袋', cat:'雜項' },
+  { emoji:'🧴', name:'乾洗手 / 酒精噴瓶', cat:'雜項' },
+  { emoji:'🍶', name:'水瓶 / 保溫瓶', cat:'雜項' },
+  { emoji:'✏️', name:'筆', cat:'雜項' },
+  { emoji:'⚖️', name:'行李秤', cat:'雜項' },
+  { emoji:'🥢', name:'環保餐具', cat:'雜項' },
+  { emoji:'🛍️', name:'透明夾鏈袋（隨身液體）', cat:'雜項', note:'✈️ 過安檢必備' },
+];
+export const PACK_COLD = [
+  { emoji:'🧥', name:'羽絨外套 / 厚大衣', cat:'禦寒衣物' },
+  { emoji:'🧣', name:'圍巾', cat:'禦寒衣物' },
+  { emoji:'🧤', name:'手套', cat:'禦寒衣物' },
+  { emoji:'🎩', name:'毛帽', cat:'禦寒衣物' },
+  { emoji:'🩱', name:'保暖內衣褲', cat:'禦寒衣物' },
+  { emoji:'🔥', name:'暖暖包', cat:'禦寒衣物' },
+  { emoji:'👞', name:'保暖防滑鞋', cat:'禦寒衣物' },
+  { emoji:'🧴', name:'護唇膏 / 護手霜', cat:'禦寒衣物' },
+  { emoji:'🧴', name:'護手霜 / 身體乳液', cat:'禦寒衣物' },
+];
+export const PACK_COOL = [
+  { emoji:'🧥', name:'薄外套 / 風衣', cat:'涼爽衣物' },
+  { emoji:'👕', name:'長袖衣物', cat:'涼爽衣物' },
+  { emoji:'👖', name:'長褲', cat:'涼爽衣物' },
+];
+export const PACK_WARM = [
+  { emoji:'🧴', name:'防曬乳 SPF30+', cat:'防曬配件' },
+  { emoji:'🕶️', name:'太陽眼鏡', cat:'防曬配件' },
+  { emoji:'🧢', name:'遮陽帽', cat:'防曬配件' },
+  { emoji:'👕', name:'短袖衣物', cat:'防曬配件' },
+  { emoji:'🧥', name:'薄外套（室內冷氣用）', cat:'防曬配件' },
+];
+export const PACK_HOT = [
+  { emoji:'🧴', name:'防曬乳 SPF50+（多帶幾罐）', cat:'防曬配件' },
+  { emoji:'🕶️', name:'太陽眼鏡', cat:'防曬配件' },
+  { emoji:'🧢', name:'大帽簷遮陽帽', cat:'防曬配件' },
+  { emoji:'👕', name:'排汗短袖 / 短褲', cat:'防曬配件' },
+  { emoji:'👡', name:'涼鞋', cat:'防曬配件' },
+  { emoji:'👟', name:'透氣運動鞋', cat:'防曬配件' },
+  { emoji:'💧', name:'保濕噴霧', cat:'防曬配件' },
+  { emoji:'🧻', name:'涼感濕紙巾', cat:'防曬配件' },
+  { emoji:'🧴', name:'薄外套（室內冷氣用）', cat:'防曬配件' },
+];
+export const PACK_WATER = [
+  { emoji:'🩱', name:'泳裝', cat:'玩水裝備' },
+  { emoji:'🥽', name:'泳鏡', cat:'玩水裝備' },
+  { emoji:'🌊', name:'防水袋', cat:'玩水裝備' },
+  { emoji:'📱', name:'防水手機殼', cat:'玩水裝備' },
+  { emoji:'🩴', name:'水上活動拖鞋', cat:'玩水裝備' },
+  { emoji:'🧴', name:'防水防曬乳', cat:'玩水裝備' },
+  { emoji:'🏄', name:'快乾毛巾', cat:'玩水裝備' },
+  { emoji:'🤿', name:'浮潛裝備（視行程）', cat:'玩水裝備' },
+];
+
