@@ -4,7 +4,7 @@ import fs from 'fs';
 const root = new URL('../', import.meta.url);
 export const sqlFile = f => fs.readFileSync(new URL(f, root), 'utf8');
 export async function openDb({ v2 = true } = {}) {
-  const db = new PGlite();
+  const db = new PGlite({ parsers: { 1184: v => v.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00') } });   // 時間保留到微秒，跟真的 Supabase 一樣
   await db.exec(`
     create role anon; create role authenticated; create schema auth; grant usage on schema auth, public to anon, authenticated;
     create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims', true), '')::json->>'sub')::uuid $$;

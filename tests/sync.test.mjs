@@ -53,3 +53,8 @@ test('旅伴新增的花費會通知，自己記的不會', async () => {
   const T = s.model(); add(T, 'mine'); await s.commit(T); await s.sync(); assert.deepEqual(got, []);
   srv.b.exp.other = { ...srv.b.exp.mine, id: 'other', created_by: 'b' }; await s.sync(); await s.sync(); assert.deepEqual(got, ['other']);
 });
+test('編輯視窗開著時旅伴改了同一筆：存檔只送自己改的欄位，也只復原自己的', async () => {
+  const srv = server(); srv.b.doc.i = { id: 'i', kind: 'item', data: { d: '2027-02-10', o: 1, t: '16:30', txt: '看夕陽' }, deleted: false }; const s = await start(srv, store()), seen = s.view();   // 打開視窗時看到的內容
+  srv.b.doc.i = { ...srv.b.doc.i, data: { ...srv.b.doc.i.data, t: '15:50' } }; await s.sync(); assert.equal(s.model().days[0].items[0].t, '15:50');
+  const T = C.build(seen); T.days[0].items[0].sub = '帶外套'; const undo = await s.commit(T, seen); await s.sync(); assert.deepEqual([srv.b.doc.i.data.t, srv.b.doc.i.data.sub], ['15:50', '帶外套']); await undo(); await s.sync(); assert.deepEqual([srv.b.doc.i.data.t, srv.b.doc.i.data.sub], ['15:50', undefined]);
+});

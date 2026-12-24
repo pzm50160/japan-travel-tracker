@@ -194,29 +194,44 @@ function flat(T) {
   if (T.pack.id) doc('pack', T.pack, T.pack.owner);
   return m;
 }
-// 比對前後，產生要送出的修改。帳目、成員、旅程只送有變的欄位
+// 把自己改的（was → now）套到現在的內容 cur 上，沒動過的欄位保留別人改的。有編號的清單（牌局玩家）逐個比對
+const obj = v => !!v && typeof v === 'object' && !Array.isArray(v), listed = v => Array.isArray(v) && v.every(x => obj(x) && x.id);
+export function merge(was, now, cur, deep = true) {
+  const out = { ...cur };
+  for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    const a = was[k], b = now[k], c = cur[k]; if (same(a, b)) continue;
+    if (deep && obj(b) && obj(c)) out[k] = merge(obj(a) ? a : {}, b, c);
+    else if (deep && [a, b, c].every(x => listed(x ?? []))) { const [A, B, C] = [a, b, c].map(x => new Map((x ?? []).map(i => [i.id, i]))); out[k] = [...[...C.values()].filter(i => B.has(i.id) || !A.has(i.id)).map(i => A.has(i.id) ? merge(A.get(i.id), B.get(i.id), i) : i), ...[...B.values()].filter(i => !A.has(i.id) && !C.has(i.id))]; }
+    else if (b === undefined) delete out[k]; else out[k] = b;
+  }
+  return out;
+}
+export const mergeDoc = (cur, op) => merge(op.was, op.row.data, cur, op.row.kind !== 'round');   // 一局的分數要整局一起，總和才會是 0
+const MONEY = ['amount', 'amount_original', 'amount_twd', 'rate', 'currency', 'payer_id', 'split_mode', 'participants'];   // 互相牽連，有一個變就一起送
+// 比對前後，產生要送出的修改。帳目、成員、旅程只送有變的欄位；其他資料附上改之前的內容（was），送出時才知道自己改了哪幾格
 export function diff(A, B) {
   const a = flat(A), b = flat(B), ops = [];
   for (const [k, r] of b) {
     const i = k.indexOf('|'), t = k.slice(0, i), id = k.slice(i + 1), o = a.get(k);
-    if (t === 'doc') { if (!o || !same(o, r)) ops.push({ t, a: 'up', id, row: r }); }
+    if (t === 'doc') { if (!o || !same(o, r)) ops.push({ t, a: 'up', id, row: r, ...(o ? { was: o.data } : {}) }); }
     else if (!o) ops.push({ t, a: 'ins', id, row: r });
-    else { const c = Object.fromEntries(Object.entries(r).filter(([f, v]) => !same(o[f], v))); if (Object.keys(c).length) ops.push({ t, a: 'upd', id, row: c }); }
+    else { const ch = f => !same(o[f], r[f]), money = t === 'exp' && MONEY.some(ch), c = Object.fromEntries(Object.entries(r).filter(([f]) => ch(f) || money && MONEY.includes(f))); if (Object.keys(c).length) ops.push({ t, a: 'upd', id, row: c }); }
   }
   for (const k of a.keys()) if (!b.has(k)) { const i = k.indexOf('|'); ops.push({ t: k.slice(0, i), a: 'del', id: k.slice(i + 1) }); }
   return ops;
 }
 export function applyOp(b, op) {
   if (op.t === 'trip') Object.assign(b.trip, op.row);
-  else if (op.t === 'doc') { if (op.a === 'del') { if (b.doc[op.id]) b.doc[op.id] = { ...b.doc[op.id], deleted: true }; } else b.doc[op.id] = { ...op.row, id: op.id, deleted: false }; }
+  else if (op.t === 'doc') { if (op.a === 'del') { if (b.doc[op.id]) b.doc[op.id] = { ...b.doc[op.id], deleted: true }; } else { const c = b.doc[op.id]; b.doc[op.id] = { ...op.row, ...(op.was && c && !c.deleted ? { data: mergeDoc(c.data, op) } : {}), id: op.id, deleted: false }; } }
   else if (b[op.t]) { if (op.a === 'del') delete b[op.t][op.id]; else if (op.a === 'ins') b[op.t][op.id] = { ...op.row, id: op.id }; else if (b[op.t][op.id]) b[op.t][op.id] = { ...b[op.t][op.id], ...op.row }; }
   return b;
 }
 // 復原用：只針對自己動過的那幾列，不影響別人中間改的東西
 export function invert(b, ops) {
-  return ops.map(({ t, a, id, row }) => {
+  return ops.filter(o => o.a !== 'del' || o.t === 'doc' || b[o.t]?.[o.id]).map(op => {   // 別人已經先刪掉的，不用復原
+    const { t, a, id, row } = op;
     const old = t === 'trip' ? b.trip : b[t]?.[id];
-    if (t === 'doc') return old && !old.deleted ? { t, a: 'up', id, row: { kind: old.kind, data: old.data, ...(old.owner ? { owner: old.owner } : {}) } } : { t, a: 'del', id };
+    if (t === 'doc') return old && !old.deleted ? { t, a: 'up', id, row: { kind: old.kind, data: old.data, ...(old.owner ? { owner: old.owner } : {}) }, ...(op.was ? { was: mergeDoc(old.data, op) } : {}) } : { t, a: 'del', id };
     if (a === 'ins') return { t, a: 'del', id };
     if (a === 'del') { const { updated_at, id: _, ...r } = old; return { t, a: 'ins', id, row: r }; }
     return { t, a: 'upd', id, row: Object.fromEntries(Object.keys(row).map(f => [f, old?.[f] ?? null])) };

@@ -14,8 +14,8 @@ export class Sync {
   view() { return this.queue.filter(o => o.trip === this.id).reduce(applyOp, structuredClone(this.base)); }
   model() { return build(this.view()); }
   pending() { return this.queue.length; }
-  // 把改過的整份資料存起來；回傳「復原」函式
-  async commit(T) { const trip = this.id, v = this.view(), ops = diff(build(v), T); await this.push(ops); const inv = invert(v, ops).map(o => ({ trip, ...o })); return () => this.push(inv); }
+  // 把改過的整份資料存起來；回傳「復原」函式。seen＝開始編輯時看到的內容，這樣才分得出哪些是自己改的、哪些是旅伴中途改的
+  async commit(T, seen) { const trip = this.id, v = this.view(), ops = diff(build(seen || v), T); await this.push(ops); const inv = invert(v, ops).map(o => ({ trip, ...o })); return () => this.push(inv); }
   async push(ops) {
     const add = ops.map(o => ({ trip: this.id, ...o, n: seq() }));
     try { for (const o of add) await this.store.put('q:' + o.n, o); }

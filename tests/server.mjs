@@ -53,7 +53,7 @@ export async function start(port, opt) {
     const buf = Buffer.concat(chunks); let body; try { body = JSON.parse(buf); } catch { /* 不是 JSON */ }
     try {
       if (/^\/(rest|storage|functions)\//.test(p)) { st.log.push(req.method + ' ' + p + url.search); if (st.failNext && p.includes(st.failNext)) { st.failNext = null; return send(500, { message: 'server error' }); } }
-      if (p.startsWith('/rest/')) { const [s, b] = await rest(req, url, body); return send(s, JSON.stringify(b ?? null)); }
+      if (p.startsWith('/rest/')) { await st.hook?.(req.method, p); const [s, b] = await rest(req, url, body); return send(s, JSON.stringify(b ?? null)); }
       if (p.startsWith('/auth/v1/')) {
         const k = p.slice(9), me = users.get(who(req)?.id);
         if (k === 'token') { const u = url.searchParams.get('grant_type') === 'password' ? [...users.values()].find(x => x.email && x.email === body.email && x.pw === body.password) : users.get(body.refresh_token); return u ? send(200, sess(u)) : send(400, { code: 'invalid_credentials', msg: 'Invalid login credentials' }); }

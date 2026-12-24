@@ -1,5 +1,5 @@
 // 跟 Supabase 溝通的部分。每個函式都要回報真正的結果，不能把失敗當成功。
-import { URL_, KEY } from './config.js';
+import { URL_, KEY } from './config.js'; import { mergeDoc } from './core.js';
 export const sb = window.supabase.createClient(URL_, KEY);
 // 登入資料跟舊版放在同一個位置，所以在舊版登入過就不必再登入一次
 const AUTH_KEY = `sb-${new URL(URL_).hostname.split('.')[0]}-auth-token`;
@@ -36,6 +36,17 @@ async function all(q) { const out = []; for (let i = 0; ; i += 1000) { const r =
 const one = r => { if (r.error) throw Object.assign(new Error(r.error.message), sort(r.error, r.status)); return r.data; };
 const alive = async () => { try { return !!(await sb.auth.getSession()).data.session; } catch { return false; } };
 
+// 存一項資料：拿最新的內容，只換掉自己改的欄位。寫入前又被別人改過（updated_at 不同）就重新拿一次再合併
+async function saveDoc(op) {
+  const row = () => sb.from('trip_docs').select('data,deleted,updated_at').eq('trip_id', op.trip).eq('id', op.id);
+  for (let i = 0; op.was && i < 5; i++) {
+    const g = await row(), cur = g.data?.[0]; if (g.error) return g; if (!cur || cur.deleted) break;
+    const r = await sb.from('trip_docs').update({ data: mergeDoc(cur.data, op) }).eq('trip_id', op.trip).eq('id', op.id).eq('updated_at', cur.updated_at).select('id'); if (r.error || r.data.length) return r;
+    if (i === 4) return { error: { message: '旅伴也正在改同一筆，請再試一次' }, status: 409 };
+  }
+  return sb.from('trip_docs').upsert({ owner: null, ...op.row, trip_id: op.trip, id: op.id, deleted: false });
+}
+
 export const makeApi = (store, user) => ({
   async run(op) {
     if (!navigator.onLine || !await alive()) return { net: true };   // 沒登入就送會被當成「沒權限」，先留著
@@ -49,7 +60,7 @@ export const makeApi = (store, user) => ({
         await store.del('p:' + op.id); return { ok: true };
       }
       if (op.t === 'upack') r = await sb.from('user_pack').upsert({ user_id: user.id, data: op.row, updated_at: new Date().toISOString() });
-      else if (op.t === 'doc') r = op.a === 'del' ? await sb.from('trip_docs').update({ deleted: true }).eq('trip_id', op.trip).eq('id', op.id) : await sb.from('trip_docs').upsert({ owner: null, ...op.row, trip_id: op.trip, id: op.id, deleted: false });
+      else if (op.t === 'doc') r = op.a === 'del' ? await sb.from('trip_docs').update({ deleted: true }).eq('trip_id', op.trip).eq('id', op.id) : await saveDoc(op);
       else if (op.t === 'trip') { r = await sb.from('trips').update(op.row).eq('id', op.trip).select('id'); if (!r.error && !r.data.length) return { err: '沒有權限修改旅程設定' }; }
       else {
         const q = sb.from(TB[op.t]);

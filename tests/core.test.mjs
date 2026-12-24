@@ -96,6 +96,30 @@ test('兩個人同時各記一局、各改不同行程，互不覆蓋', () => {
   const b = [...C.diff(C.build(b0), A), ...C.diff(C.build(b0), B)].reduce(C.applyOp, structuredClone(b0)), T = C.build(b);
   assert.equal(T.games[0].rounds.length, 2); assert.equal(T.days[0].items[0].txt, 'A 加的'); assert.equal(T.days[1].items[0].txt, 'B 加的');
 });
+// 兩支手機都從 b0 開始各改各的，再依序送到資料庫
+const item = (d = {}) => ({ id: 'i1', kind: 'item', data: { d: '2027-02-10', o: 1, t: '16:30', txt: '看夕陽', sub: '帶外套', ...d } });
+const edit = (b0, f) => { const T = C.build(b0); f(T); return C.diff(C.build(b0), T); }, send = (b0, ...ops) => ops.flat().reduce(C.applyOp, structuredClone(b0));
+test('兩個人同時改同一個行程的不同欄位：不管誰先存，兩邊都留下', () => {
+  const b0 = bundle([], [item()]), a = edit(b0, T => { T.days[0].items[0].t = '15:50'; }), b = edit(b0, T => { T.days[0].items[0].sub = ''; T.days[0].items[0].must = true; });
+  for (const r of [send(b0, a, b), send(b0, b, a)]) assert.deepEqual(r.doc.i1.data, { d: '2027-02-10', o: 1, t: '15:50', txt: '看夕陽', must: true }, '時間、必去要在，清掉的備註不能跑回來');
+});
+test('兩個人改同一格：以後存的為準', () => { const b0 = bundle([], [item()]), f = t => edit(b0, T => { T.days[0].items[0].t = t; }); assert.equal(send(b0, f('10:00'), f('11:00')).doc.i1.data.t, '11:00'); });
+test('復原行程：只還原自己改的欄位，旅伴後來改的要留著', () => {
+  const b0 = bundle([], [item()]), a = edit(b0, T => { T.days[0].items[0].t = '15:50'; }), undo = C.invert(b0, a), r = send(b0, a, edit(b0, T => { T.days[0].items[0].sub = '旅伴寫的'; }), undo); assert.equal(r.doc.i1.data.t, '16:30'); assert.equal(r.doc.i1.data.sub, '旅伴寫的');
+});
+test('改了一個旅伴剛刪掉的行程：內容完整回來，不會只剩改過的那一格', () => { const b0 = bundle([], [item()]), r = send(b0, edit(b0, T => { T.days[0].items = []; }), edit(b0, T => { T.days[0].items[0].t = '15:50'; })); assert.equal(r.doc.i1.deleted, false); assert.equal(r.doc.i1.data.txt, '看夕陽'); assert.equal(r.doc.i1.data.t, '15:50'); });
+test('更新前就排隊等上傳的修改（沒有記錄改之前的內容）照樣存得進去', () => { const b0 = bundle([], [item()]); assert.equal(send(b0, [{ t: 'doc', a: 'up', id: 'i1', row: { kind: 'item', data: { d: '2027-02-10', txt: '舊格式' } } }]).doc.i1.data.txt, '舊格式'); });
+test('牌局：兩個人同時各加一位玩家，兩位都在；同時改同一局的分數，以整局為準，總和仍是 0', () => {
+  const b0 = bundle([], [{ id: 'g1', kind: 'game', data: { o: 1, name: '場' } }, { id: 'r1', kind: 'round', data: { o: 1, g: 'g1', s: { x: 10, y: -10, z: 0 } } }]), add = id => edit(b0, T => { T.games[0].players.push({ id, n: id }); });
+  const r = send(b0, add('甲'), add('乙')); assert.deepEqual(r.doc.g1.data.players.map(p => p.id), ['甲', '乙']);
+  const gone = edit(r, T => { T.games[0].players.shift(); }), more = edit(r, T => { T.games[0].players.push({ id: '丙', n: '丙' }); }); assert.deepEqual(send(r, gone, more).doc.g1.data.players.map(p => p.id), ['乙', '丙'], '移除的不能跑回來');
+  const s = v => edit(b0, T => { T.games[0].rounds[0].s = v; }); assert.equal(Object.values(send(b0, s({ x: 20, y: -20, z: 0 }), s({ x: 10, y: 5, z: -15 })).doc.r1.data.s).reduce((a, b) => a + b), 0);
+});
+test('行李：同一個人兩支手機各勾一項，兩項都在', () => { const b0 = bundle([], [{ id: 'pack:u', kind: 'pack', owner: 'u', data: { st: { 護照: 'ok' } } }]), f = k => edit(b0, T => { T.pack.st = { ...T.pack.st, [k]: 'ok' }; }); assert.deepEqual(send(b0, f('錢包'), f('充電器')).doc['pack:u'].data.st, { 護照: 'ok', 錢包: 'ok', 充電器: 'ok' }); });
+test('帳目：金額和分攤一定一起送，不會一邊的金額配到另一邊的分攤', () => {
+  const b0 = bundle([row('e1', 1000)]), amt = edit(b0, T => { T.exps[0] = C.priced({ ...T.exps[0], amt: 2000 }); }), split = edit(b0, T => { T.exps[0] = C.priced({ ...T.exps[0], mode: 'custom', custom: { a: 400, b: 600 } }); });
+  for (const r of [send(b0, amt, split), send(b0, split, amt)]) { const e = r.exp.e1; if (e.split_mode === 'custom') assert.equal(Object.values(e.participants).reduce((a, b) => a + b), +e.amount); assert.equal(e.amount_twd, e.amount * .2); }
+});
 test('復原：只還原自己那一步，別人中間新增的帳要留著', () => {
   const b0 = bundle([row('e1', 100), row('e2', 200)]), T = C.build(b0); T.exps = T.exps.filter(e => e.id !== 'e1');
   const ops = C.diff(C.build(b0), T), inv = C.invert(b0, ops);

@@ -42,12 +42,14 @@ const money2 = (w, l) => T().cur === 'TWD' ? [nt(w), ''] : mainCur() === 'TWD' ?
 const mapUrl = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 const mapOf = s => mapUrl(s.q || s.addr || s.name);
 
+// 每個編輯視窗打開時看到的內容。按儲存時跟它比，才不會把旅伴中途改好的又寫回舊的
+const SEEN = new WeakMap(), seenNow = () => U.seen?.id === sync.id ? U.seen.v : null, seen = () => seenNow() ? C.build(seenNow()) : T();
 // 所有修改都走這裡：改一份副本 → 存進手機 → 成功才顯示訊息（附復原）
 let acting = Promise.resolve(); const act = (...a) => acting = acting.then(() => doAct(...a), () => doAct(...a));   // 排隊執行：連點兩下時，後一個一定看得到前一個的結果
 async function doAct(fn, msg, always) {
   if (!always && ro()) { toast('旅程已封存，只能查看'); return false; }
-  const t = sync.model(), r = fn(t); if (r === false) return false;
-  try { const undo = await sync.commit(t); if (msg) toast(typeof msg === 'function' ? msg() : msg, async () => { await undo(); toast('已復原'); }); return true; }
+  const s = seenNow(), t = s ? C.build(s) : sync.model(), r = fn(t); if (r === false) return false;
+  try { const undo = await sync.commit(t, s); if (msg) toast(typeof msg === 'function' ? msg() : msg, async () => { await undo(); toast('已復原'); }); return true; }
   catch (e) { toast('沒有存成功：' + e.message); return false; }
 }
 
@@ -322,7 +324,7 @@ const SH = {
 };
 const dlg = $('#dlg');
 function sheet(k, d) {
-  if (k) { tip.hidden = true; U.sheet = k; U.d = d || {}; U.open.exp = U.open.sp = false; } const [t, b, ok, del] = SH[U.sheet](U.d), y = k ? 0 : dlg.scrollTop;
+  if (k) { tip.hidden = true; U.sheet = k; U.d = d || {}; U.open.exp = U.open.sp = false; if (has() && !SEEN.has(U.d)) SEEN.set(U.d, { id: sync.id, v: sync.view() }); } const [t, b, ok, del] = SH[U.sheet](U.d), y = k ? 0 : dlg.scrollTop;
   dlg.innerHTML = `<form method="dialog" id="form" novalidate><div class="dh"><h2 id="dlgT">${esc(t)}</h2><button type="button" class="x" data-a="close" aria-label="關閉">✕</button></div>${b}<div id="err"></div>${ok || del ? `<div class="foot">${del ? '<button type="button" class="btn" data-a="del">刪除</button>' : ''}${ok ? `<button class="btn main">${ok}</button>` : ''}</div>` : ''}</form>`;
   if (!dlg.open) dlg.showModal(); if (!tip.hidden) placeTip(); dlg.scrollTop = y;
 }
@@ -377,7 +379,7 @@ const SV = {
     const amt = X.calc(d.amt); if (!amt) return fail(String(d.amt).trim() && amt == null ? '金額的算式不完整' : '請填金額'); if (!d.name.trim()) return fail('請填買了什麼'); if (!d.date) return fail('請選日期'); if (d.cur !== 'TWD' && !(+d.rate > 0)) return fail('匯率要大於 0');
     let custom; if (d.mode === 'custom') { custom = C.fillCustom(Math.abs(amt), d.custom || {}, T().members.map(m => m.id)); if (!custom) { U.open.exp = true; return fail('自訂分攤：' + customHint(d)); } } else if (!d.parts.length) return fail('請選擇分給誰');
     const tw = !d.id && !d.twin && X.twin(exps(), { ...d, amt }); if (tw) { d.twin = true; return fail(`${M(tw.created).n}同一天已經記了一筆一樣金額的「${tw.name}」。如果不是同一筆，再按一次儲存。`); }
-    await pic(); const { blob, back, twin, pre, ...x } = d, old = T().exps.find(e => e.id === d.id), min = toMin(d.time);
+    await pic(); const { blob, back, twin, pre, ...x } = d, old = seen().exps.find(e => e.id === d.id), min = toMin(d.time);
     const e = C.priced({ ...x, amt, custom, name: d.name.trim(), store: d.store.trim(), note: d.note.trim(), id: d.id || uid('exp'), photo: p ? p.url : d.photo }); if (e.mode === 'equal' && e.parts.length === 1) e.mode = 'own';
     if (!old) { e.ord = min ?? nowMin(); e.manual = false; } else if (min != null && (d.time !== old.time || d.date !== old.date)) { e.ord = min; e.manual = false; }   // 時間有改才重新照時間排，手動排的位置不會無故跑掉
     U.days[e.date] = true; const ok = await act(t => { const i = t.exps.findIndex(y => y.id === e.id); i < 0 ? t.exps.push(e) : t.exps[i] = e; }, () => sync.online ? '已儲存' : '已存在手機，連線後自動上傳'); if (ok && p) p.send(); if (ok && !d.id) U.draft = null; return ok;
@@ -387,12 +389,12 @@ const SV = {
     r.total = +r.total; const p = await keepPhoto(d.blob, 'receipts'), a = C.receiptExps(r, { me: me(), members: T().members, rate: T().rate, cur: T().cur, nowMin: nowMin(), id: () => uid('exp'), photo: p.url });
     U.days[r.date] = true; const ok = await act(t => { t.exps.push(...a); }, a.length > 1 ? `已分成 ${a.length} 筆存好` : '收據已儲存'); if (ok) p.send(); return ok;
   },
-  item(d) { if (!d.txt.trim()) return fail('請填要做什麼'); if (!T().days.some(x => x.date === d.date)) return fail('日期要在旅程期間內'); U.day = d.date;
+  item(d) { if (!d.txt.trim()) return fail('請填要做什麼'); if (!seen().days.some(x => x.date === d.date)) return fail('日期要在旅程期間內'); U.day = d.date;
     return act(t => { const from = t.days.find(x => x.items.some(i => i.id === d.id)), to = t.days.find(x => x.date === d.date), old = from?.items.find(i => i.id === d.id), it = { ...old, id: d.id || uid('i'), ...pickF(d, 't', 'txt', 'sub', 'must', 'tr'), spot: putSpot(t, d) }; if (d.wish) { t.wish = t.wish.filter(w => w.id !== d.wish); t.vote = t.vote.filter(v => v.w !== d.wish); } if (old && from === to && old.t === it.t) to.items[to.items.indexOf(old)] = it; else { if (from) from.items = from.items.filter(i => i !== old); putItem(to, it); } }, '行程已儲存'); },
   day: d => act(t => { Object.assign(t.days.find(x => x.date === U.day), pickF(d, 'title', 'area', 'move'), { tips: d.tips.split('\n').map(x => x.trim()).filter(Boolean) }); }, '已更新'),
   flight(d) { if (!d.no.trim() && !d.from.trim()) return fail('請填班號或出發地'); return act(t => { upsert(t.flights, { id: d.id || uid('f'), ...pickF(d, 'air', 'no', 'date', 'from', 'ft', 'to', 'tt', 'note') }); t.flights.sort((a, b) => ((a.date || '9') + (a.ft || '')).localeCompare((b.date || '9') + (b.ft || ''))); }, '航班已儲存'); },
   hotel(d) { if (!d.sp.name?.trim()) { U.open.sp = true; return fail('請填地點名稱'); } if (!d.from || !(+d.n > 0)) return fail('請填入住日期和晚數'); return act(t => { upsert(t.hotels, { id: d.id || uid('h'), from: d.from, n: Math.round(+d.n), note: d.note.trim(), spot: putSpot(t, d) }); t.hotels.sort((a, b) => (a.from || '9').localeCompare(b.from || '9')); }, '住宿已儲存'); },
-  todo(d) { if (!d.t.trim()) return fail('請填要做什麼'); return act(t => { const g = t.todo.find(x => x.id === d.g || x.items.some(i => i.id === d.id)); if (!g) return false; upsert(g.items, { id: d.id || uid('t'), t: d.t.trim(), s: (d.s || '').trim(), who: d.who || '', due: d.due || '' }); }, '已儲存'); },
+  todo(d) { if (!d.t.trim()) return fail('請填要做什麼'); return act(t => { const g = t.todo.find(x => x.id === d.g || x.items.some(i => i.id === d.id)); if (!g || !T().todo.some(x => x.id === g.id)) return fail('這個分類已經被刪除了'); upsert(g.items, { id: d.id || uid('t'), t: d.t.trim(), s: (d.s || '').trim(), who: d.who || '', due: d.due || '' }); }, '已儲存'); },
   todog(d) { if (!d.title.trim()) return fail('請填分類名稱'); return act(t => { const g = t.todo.find(x => x.id === d.id); g ? g.title = d.title.trim() : t.todo.push({ id: uid('g'), title: d.title.trim(), items: [] }); }, '已儲存'); },
   jp(d) { if (!d.jp.trim()) return fail('請填當地語言'); return act(t => { const a = own(t, 'jp', phrases()), x = pickF(d, 'when', 'jp', 'zh'); d.i === undefined ? a.push({ id: uid('j'), ...x }) : Object.assign(a[d.i], x); }, '已儲存'); },
   sos(d) { if (!d.n.trim() || !d.num.trim()) return fail('請填名稱和電話'); return act(t => { const a = own(t, 'sos', contacts()), x = pickF(d, 'n', 'num', 'p'); d.i === undefined ? a.push({ id: uid('c'), ...x }) : Object.assign(a[d.i], x); }, '已儲存'); },
@@ -409,9 +411,9 @@ const SV = {
     await openTrip(id); p?.send(); loadList(); location.hash = 'plan'; toast('旅程已建立'); return true;
   },
   tripEdit(d) {
-    if (!d.name.trim()) return fail('請填旅程名稱'); const by = d.mv && d.start ? diffDay(T().start, d.start) : 0; if (by && d.end === T().end) d.end = addDay(T().end, by);   // 只改出發日時，回程跟著移
+    if (!d.name.trim()) return fail('請填旅程名稱'); const was = seen(), by = d.mv && d.start ? diffDay(was.start, d.start) : 0; if (by && d.end === was.end) d.end = addDay(was.end, by);   // 只改出發日時，回程跟著移
     const bad = badDates(d); if (bad) return fail(bad); if (d.cur !== 'TWD' && !(+d.rate > 0)) return fail('匯率要大於 0');
-    const m = structuredClone(T()); if (by) X.shift(m, by);
+    const m = structuredClone(was); if (by) X.shift(m, by);
     const lost = m.days.find(x => (x.date < d.start || x.date > d.end) && x.items.length); if (lost) return fail(`${md(lost.date)} 還有行程，請先移走再縮短日期`);
     return act(t => { if (by) X.shift(t, by); Object.assign(t, { name: d.name.trim(), start: d.start, end: d.end, cur: d.cur, rate: d.cur === 'TWD' ? 1 : +d.rate, budget: +d.budget || 0 }); }, '已更新');
   },
@@ -431,7 +433,7 @@ const SV = {
   one(d) { const v = d.v.trim(); if (!v) return fail('請填內容'); return d.fn(v); },
   async packAdd(d) { const name = d.name.trim(); if (!name) return fail('請填項目名稱'); if (packGroups().some(g => g[1].some(i => i.name === name))) return fail('已經有這一項了'); await saveUpack({ ...upack, hiddenItems: upack.hiddenItems || [], customItems: [...(upack.customItems || []), { emoji: d.emoji.trim() || '📦', name, cat: d.cat }] }, '已新增'); return true; },
   gPl(d) { const n = d.name.trim(); if (!d.sel.length && !n) return fail('請選旅伴或填名字'); if (n && G().players.some(p => pn(p).n === n)) return fail('已經有同名的玩家'); return act(t => { const g = G(t); d.sel.forEach(id => { const m = M(id); g.players.push({ id: uid('gp'), ref: id, n: m.n, e: m.e }); }); if (n) g.players.push({ id: uid('gp'), n, e: '' }); }, `已加入 ${d.sel.length + (n ? 1 : 0)} 位玩家`); },
-  round(d) { winSum(d); const s = {}; d.players.forEach(p => { if (!d.out[p.id]) s[p.id] = parseInt(d.s[p.id]) || 0; }); if (Object.keys(s).length < 2) return fail('至少要有兩個人上場'); return act(t => { const g = t.games.find(x => x.id === d.g), r = g.rounds.find(x => x.id === d.id); r ? r.s = s : g.rounds.push({ id: uid('r'), date: today(), s }); }, d.id ? '已更新' : '已記錄這一局'); },
+  round(d) { winSum(d); const s = {}; d.players.forEach(p => { if (!d.out[p.id]) s[p.id] = parseInt(d.s[p.id]) || 0; }); if (Object.keys(s).length < 2) return fail('至少要有兩個人上場'); if (!T().games.some(x => x.id === d.g)) return fail('這個場次已經被刪除了'); return act(t => { const g = t.games.find(x => x.id === d.g), r = g.rounds.find(x => x.id === d.id); r ? r.s = s : g.rounds.push({ id: uid('r'), date: today(), s }); }, d.id ? '已更新' : '已記錄這一局'); },
   sure: d => d.fn()
 };
 const badDates = d => !d.start || !d.end || d.end < d.start ? '回來的日期要在出發之後' : diffDay(d.start, d.end) > 365 ? '旅程最長一年' : '';
@@ -519,8 +521,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-a]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('submit', async e => {
   e.preventDefault(); if (e.target.id === 'authForm') return login(); if (e.target.id !== 'form' || U.busy) return;
-  const k = U.sheet, b = e.target.querySelector('.foot .main'); U.busy = true; if (b) b.disabled = true; $('#err').innerHTML = '';
-  try { const r = await SV[k]?.(U.d); if (r) { if (dlg.open && U.sheet === k) close(); render(); } } catch (x) { fail('沒有完成：' + authZh(zh(x.message))); } finally { U.busy = false; if (b?.isConnected) b.disabled = false; }
+  const k = U.sheet, b = e.target.querySelector('.foot .main'); U.busy = true; U.seen = SEEN.get(U.d); if (b) b.disabled = true; $('#err').innerHTML = '';
+  try { const r = await SV[k]?.(U.d); if (r) { if (dlg.open && U.sheet === k) close(); render(); } } catch (x) { fail('沒有完成：' + authZh(zh(x.message))); } finally { U.busy = false; U.seen = null; if (b?.isConnected) b.disabled = false; }
 });
 async function login() {
   const email = $('#a-email').value.trim(), password = $('#a-pw')?.value || '', m = U.auth; if (!email || (m !== 'forgot' && !password)) return authMsg('請填信箱' + (m === 'forgot' ? '' : '和密碼')); if (m === 'up' && password.length < 6) return authMsg('密碼至少 6 個字');
