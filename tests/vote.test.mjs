@@ -1,0 +1,16 @@
+// 想去清單的投票：怎麼算票、怎麼排名、提醒誰
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import * as X from '../v2/tools.js';
+const T = (wish, vote) => ({ name: '四人旅行', members: ['阿明', '小美', '大華', '小安'].map((n, i) => ({ id: 'm' + (i + 1), n })), wish: wish.map(t => ({ id: t, t })), vote: vote.map(([w, m, v]) => ({ id: `vote:${w}:${m}`, w, by: m, ...(v && { v }) })) });
+const one = (...v) => X.tally(T(['館'], v.map(([m, x]) => ['館', m, x])))[0];
+test('三種票分開算，沒投的人也列出來', () => { const r = one(['m1'], ['m2', 'ok'], ['m3', 'no']); assert.deepEqual([r.yes, r.ok, r.no, r.wait], [['m1'], ['m2'], ['m3'], ['m4']]); });
+test('改版以前投的票沒有寫選項，都算「想去」，不會不見', () => assert.deepEqual(one(['m1'], ['m2']).yes, ['m1', 'm2']));
+test('已經不在旅程裡的人，他的票不算', () => { const r = one(['m1'], ['m9', 'no']); assert.deepEqual([r.yes, r.no], [['m1'], []]); });
+test('結果一句話：有人反對要最先看到；全部投完才說大家都想去', () => {
+  assert.equal(one().state, 'none'); assert.equal(one(['m1']).state, 'wait'); assert.equal(one(['m1'], ['m2', 'no']).state, 'no', '還沒投完，但已經有人不想去'); assert.equal(one(['m1'], ['m2'], ['m3'], ['m4']).state, 'yes'); assert.equal(one(['m1'], ['m2'], ['m3'], ['m4', 'ok']).state, 'ok', '有人只是都可以，不能說成大家都想去');
+});
+test('排名：想去的人多的在前；一樣多時反對的人少的在前，再一樣照加入順序', () => {
+  const r = X.tally(T(['甲', '乙', '丙', '丁'], [['甲', 'm1'], ['甲', 'm2'], ['甲', 'm3', 'no'], ['乙', 'm1'], ['丙', 'm1'], ['丙', 'm2']])); assert.deepEqual(r.map(x => x.w.t), ['丙', '甲', '乙', '丁']);
+});
+test('提醒文字：寫清楚誰還有哪些沒投；都投完的人不會被點名', () => {
+  const s = X.voteText(T(['流冰館', '小樽運河'], [['流冰館', 'm1'], ['小樽運河', 'm1', 'no'], ['流冰館', 'm2'], ['流冰館', 'm3'], ['小樽運河', 'm3'], ['流冰館', 'm4', 'ok'], ['小樽運河', 'm4']])); assert.match(s, /四人旅行/); assert.match(s, /小美：小樽運河/); assert.doesNotMatch(s, /阿明|大華|小安/); assert.doesNotMatch(s, /不想去/, '不把誰反對傳到群組');
+});

@@ -7,7 +7,7 @@ before(async () => { S = await start(PORT); B = await launch(); A = await P.open
 after(async () => { await B?.close(); S?.close(); fs.existsSync(jpg) && fs.unlinkSync(jpg); });
 
 test('斷網時記帳、寫日記附照片、投票、打勾，重開 App 也都還在，連線後全部上傳一次', async () => {
-  await trip(A, '斷網'); await A.go('wish'); await A.tap('＋ 新增想去'); await A.fill('t', '山'); await A.ok('已儲存'); await A.synced(); S.down = true; await rec(A, 300, '斷網午餐', () => A.file('[data-file=exp]', jpg)); await A.go('memoir'); await A.tap('寫日記'); await A.fill('txt', '沒訊號'); await A.file('[data-file=diary]', jpg); await A.ok('已儲存'); await A.go('wish'); await A.tap('我也想去'); await A.see('1 人想去');
+  await trip(A, '斷網'); await A.go('wish'); await A.tap('＋ 新增想去'); await A.fill('t', '山'); await A.ok('已儲存'); await A.synced(); S.down = true; await rec(A, 300, '斷網午餐', () => A.file('[data-file=exp]', jpg)); await A.go('memoir'); await A.tap('寫日記'); await A.fill('txt', '沒訊號'); await A.file('[data-file=diary]', jpg); await A.ok('已儲存'); await A.go('wish'); await A.sel('[data-a=vote][data-v=yes]'); await A.see('想去 1：');
   S.down = false; await A.p.setOfflineMode?.(false); const id = await tid('斷網'); S.down = true; await wait(200); assert.equal((await rows('select id from expenses where trip_id=$1', [id])).length, 0); await A.go('today'); await A.see('離線'); await A.shot('63離線'); const f0 = S.files.size; S.down = false; await A.sync(); await wait(500); await A.sync(); assert.equal((await rows('select id from expenses where trip_id=$1', [id])).length, 1); assert.equal(S.files.size, f0 + 2); assert.equal((await docs('diary')).filter(d => d.txt === '沒訊號').length, 1);
 });
 test('照片上傳中途失敗會自己重試，帳目不會不見', async () => {

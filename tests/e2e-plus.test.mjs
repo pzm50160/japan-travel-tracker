@@ -46,8 +46,8 @@ test('天氣：查地點、選一個、看得到預報；換一天也有', async
   await A.go('plan'); await A.tap('這天的天氣'); await A.fill('q', '網走'); await A.ok(); await A.see('北海道'); assert.ok(S.log.some(x => x.startsWith('EXT geo') && x.includes('countrycodes=jp%2Ctw')), '頭尾幾天在台灣，也要找得到'); await A.tap('網走市'); await A.ok('大雪'); assert.match(await A.app(), /−3°.*−12°/s); await A.shot('53天氣'); await A.synced(); assert.equal((await docs('wx'))[0].lat, 44.02); await A.go('today'); await A.see('大雪');
 });
 test('想去清單：每個人投自己的票，不會互相蓋掉；排進行程後就從清單拿掉', async () => {
-  await A.go('wish'); await A.tap('＋ 新增想去'); await A.fill('t', '流冰館'); await A.ok('已儲存'); await A.synced(); await G.sync(); await G.go('wish'); await Promise.all([A.tap('我也想去'), G.tap('我也想去')]); await A.synced(); await G.synced(); assert.equal((await docs('vote')).length, 2); await A.sync(); await A.see('2 人想去'); await A.shot('54想去');
-  await A.tap('排進行程'); await A.ok('行程已儲存'); await A.synced(); assert.deepEqual(await docs('wish'), []); assert.equal((await docs('vote')).length, 0); assert.ok((await docs('item')).some(i => i.txt === '流冰館'));
+  await A.go('wish'); await A.tap('＋ 新增想去'); await A.fill('t', '流冰館'); await A.ok('已儲存'); await A.synced(); await G.sync(); await G.go('wish'); await Promise.all([A.sel('[data-a=vote][data-v=yes]'), G.sel('[data-a=vote][data-v=yes]')]); await A.synced(); await G.synced(); assert.equal((await docs('vote')).length, 2); await A.sync(); await A.see('想去 2：'); await A.shot('54想去');
+  await A.tap('決定要去'); await A.ok('行程已儲存'); await A.synced(); assert.deepEqual(await docs('wish'), []); assert.equal((await docs('vote')).length, 0); assert.ok((await docs('item')).some(i => i.txt === '流冰館'));
 });
 test('行事曆檔、整天路線、傳給旅伴', async () => {
   for (const n of ['網走監獄', '天都山']) { await A.go('plan'); await A.tap('＋ 新增行程'); await A.fill('t', '10:00'); await A.fill('txt', n); await A.p.$$eval('dialog details', a => a.forEach(d => { d.open = true; })); await A.fill('sp.name', n); await A.ok('行程已儲存'); }

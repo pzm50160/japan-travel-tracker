@@ -94,6 +94,15 @@ export function eve(T, date, min, up) {
 }
 export const snowDrive = (w, drive) => drive && w?.s >= 5 ? `會下大約 ${Math.round(w.s)} 公分的雪，開車多留一點時間` : '';   // 五公分以上路面就會明顯變慢；去年的資料沒有 s，不會誤報
 
+/* ── 想去清單的投票：v 是 ok（都可以）或 no（不想去），沒寫就是想去（舊的票都是這樣） ── */
+export const tally = T => T.wish.map(w => {
+  const r = { w, yes: [], ok: [], no: [], wait: [] }, by = new Map(T.vote.filter(v => v.w === w.id).map(v => [v.by, v.v || 'yes'])); for (const m of T.members) r[by.get(m.id) || 'wait'].push(m.id);
+  r.state = r.no.length ? 'no' : r.wait.length === T.members.length ? 'none' : r.wait.length ? 'wait' : r.ok.length ? 'ok' : 'yes'; return r;
+}).sort((a, b) => b.yes.length - a.yes.length || a.no.length - b.no.length);
+export function voteText(T) {   // 只提醒誰還沒投，不把誰反對傳到群組
+  const a = tally(T), l = T.members.map(m => [m.n, a.filter(r => r.wait.includes(m.id)).map(r => r.w.t)]).filter(x => x[1].length); return `「${T.name}」想去的地方，還沒投票的：\n` + l.map(([n, w]) => `${n}：${w.join('、')}`).join('\n');
+}
+
 /* ── 換頁方向、左右滑、金額跳動 ── */
 const ORD = ['today', 'plan', 'money', 'more'], rank = v => ORD.includes(v) ? ORD.indexOf(v) : ORD.length;   // 選單由左到右，其他細項頁都排在「更多」後面
 export function motion(a, b) {
