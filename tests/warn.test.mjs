@@ -1,0 +1,20 @@
+// 日本氣象警報：代碼和等級照氣象廳官方表；寧可說查不到，也不能把「不知道」說成「沒有警報」
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import * as W from '../v2/warn.js';
+const AREA = { class20s: { '0110000': { name: '札幌市', parent: '016012' }, '0120601': { name: '釧路市釧路', parent: '014024' }, '0120602': { name: '釧路市阿寒', parent: '014022' }, '0121100': { name: '網走市', parent: '013011' }, '1310100': { name: '千代田区', parent: '130011' } }, class15s: { '016012': { parent: '016010' }, '014024': { parent: '014020' }, '014022': { parent: '014020' }, '013011': { parent: '013010' }, 130011: { parent: '130010' } }, class10s: { '016010': { parent: '016000' }, '014020': { parent: '014100' }, '013010': { parent: '013000' }, 130010: { parent: '130000' } } }, M = W.areas(AREA);
+const now = Date.parse('2026-12-26T01:00:00+09:00'), rep = (kinds, at = '2026-12-25T18:00:00+09:00', x = {}) => ({ reportDatetime: at, warning: { class20Items: Object.entries(kinds).map(([areaCode, k]) => ({ areaCode, kinds: k.map(c => Array.isArray(c) ? { code: c[0], status: c[1] } : c ? { code: c, status: '発表' } : { status: '発表警報・注意報はなし' }) })) }, ...x }), names = (l, codes = ['0121100']) => W.alerts(l, codes, now)?.map(a => a.n);
+test('市町村對照：一般市町村、政令市的區、分成好幾塊的市', () => { assert.deepEqual(W.codesOf(M, '01211'), ['0121100']); assert.deepEqual(M['0121100'], ['網走市', '013000']); assert.deepEqual(W.codesOf(M, '01101'), ['0110000'], '札幌市中央區要對到札幌市'); assert.deepEqual(W.codesOf(M, '01206'), ['0120601', '0120602']); assert.deepEqual(W.codesOf(M, '13101'), ['1310100']); assert.deepEqual(W.codesOf(M, '47999'), []); assert.deepEqual(W.codesOf(M, undefined), [], '不在日本'); });
+test('等級與名稱：注意報和警報不能混在一起，嚴重的排前面', () => {
+  const l = [rep({ '0121100': ['12', '22'] }), rep({ '0121100': ['02'] }), rep({ '0121100': ['48'] }), rep({ '0121100': ['36'] })], a = W.alerts(l, ['0121100'], now); assert.deepEqual(a.map(x => [x.n, x.lv]), [['大雪特別警報', 50], ['暴潮危險警報', 40], ['暴風雪警報', 30], ['大雪注意報', 20], ['雪崩注意報', 20]]);
+  assert.deepEqual(names([rep({ '0121100': ['13'] })]), ['風雪注意報'], '13 是風雪，02 才是暴風雪'); assert.deepEqual(names([rep({ '0121100': ['15', '05'] })]), ['暴風警報', '強風注意報']); assert.equal(a[2].jp, '暴風雪警報');
+});
+test('已解除的不算；從特別警報降成警報的還算；別的市町村的不算', () => { assert.deepEqual(names([rep({ '0121100': [['06', '解除'], ['13', '継続'], ['02', '特別警報から警報']], '0110000': ['36'] })]), ['暴風雪警報', '風雪注意報']); });
+test('同一種警報有兩份：以比較新的為準（舊的那份還寫著發布，新的已經解除）', () => { const o = '2026-12-25T10:00:00+09:00'; assert.deepEqual(names([rep({ '0121100': ['06'] }, o, { dataTypeCode: 'VPWW60' }), rep({ '0121100': [['06', '解除']] }, undefined, { dataTypeCode: 'VPWW60' })]), []); assert.equal(names([rep({ '0121100': ['12'] }), rep({ '0121100': ['12'] }, o)]).length, 1); });
+test('分成好幾塊的市：任何一塊有警報就算有，不重複列', () => assert.deepEqual(names([rep({ '0120601': ['12'], '0120602': ['12', '06'] })], ['0120601', '0120602']), ['大雪警報', '大雪注意報']));
+test('沒有警報回空清單；看不懂、沒有這個市町村、停止更新的舊資料都回 null（不知道），不能當成沒有', () => {
+  assert.deepEqual(names([rep({ '0121100': [null] })]), []); for (const x of [null, {}, [], [{}], [rep({ '0110000': ['06'] })], { reportDatetime: '2026-05-28T04:57:00+09:00', areaTypes: [] }]) assert.equal(W.alerts(x, ['0121100'], now), null, JSON.stringify(x)?.slice(0, 60));
+  assert.equal(W.alerts([rep({ '0121100': [null] }, '2026-05-28T04:57:00+09:00')], ['0121100'], now), null, '整份都超過一個月沒更新，很可能是資料來源又換了'); assert.equal(W.alerts([rep({ '0121100': [null] }, '2026-08-01T00:00:00+09:00'), rep({ '0121100': ['12'] })], ['0121100'], now).length, 1, '其中一種很久沒更新是正常的');
+});
+test('沒看過的新代碼：照樣提醒，請人看原文，不會吃掉', () => { const [a] = W.alerts([rep({ '0121100': ['77'] })], ['0121100'], now); assert.match(a.n, /其他/); assert.ok(a.lv >= 20); });
+test('該怎麼做：只有警報以上才叫人別開車；靠海、雪崩各有提醒；不重複', () => {
+  const t = (...c) => W.tips(W.alerts([rep({ '0121100': c })], ['0121100'], now)).join('｜'); assert.match(t('02', '06'), /不要開車|先不要開/); assert.equal(t('02', '06').split('｜').length, 1); assert.doesNotMatch(t('12', '13'), /不要開車|先不要開/); assert.match(t('48'), /海邊/); assert.match(t('22'), /陡坡/); assert.match(t('36'), /最高/); assert.equal(t('21'), '');
+});

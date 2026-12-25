@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test'; import assert from 'node:assert
 import { P, launch, wait, errs, over } from './phone.mjs'; import { start } from './server.mjs'; import * as C from '../v2/core.js';
 const PORT = 6113, today = C.local(new Date()), days = [0, 1, 2].map(i => C.addDay(today, i)), plan = path.join(os.tmpdir(), 'trip-wxnow.json');
 let S, B, A, cm = 15, fall = 2.73, hi = [-2, -.5, -7], lo = [-11.9, -13, -18], now = { weather_code: 73, temperature_2m: -4.3, apparent_temperature: -8.3, snow_depth: .24, time: today + 'T20:15' };
-const jma = () => S.log.filter(x => x.startsWith('EXT jma')).length, card = () => A.p.$eval('.wxnow', e => e.innerText.replace(/\s+/g, ' '));
+const jma = () => S.log.filter(x => /^EXT jma(\?|$)/.test(x)).length, card = () => A.p.$eval('.wxnow', e => e.innerText.replace(/\s+/g, ' '));
 // 把這支手機存的天氣改成很久以前查的再打開，等於隔了很久才開 App
 const again = async () => {
   await A.p.evaluate(async () => {

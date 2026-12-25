@@ -1,5 +1,6 @@
 import * as C from './core.js';
 import * as X from './tools.js';
+import * as W from './warn.js';
 import { say } from './say.js';
 import * as G2 from './geo.js';
 import * as ST from './stamp.js';
@@ -140,12 +141,12 @@ const V = {
     const dy = X.daily(t, d), dyT = dy == null ? '' : `<span class="soft num" style="display:block">${left > 0 ? '平均每天 ' + nt(dy) : dy >= 0 ? '今天還能花 ' + nt(dy) : '今天超過 ' + nt(-dy)}</span>`, boxes = x => `<section class="two">${x || `<div class="card">已花費<b class="num" data-n="all">${a1}</b><span class="soft num">${a2 ? a2 + '・' : ''}${all.length} 筆</span></div>`}${bud ? `<div class="card">${bud < used ? '超出預算' : '預算剩下'}<b class="num ${bud < used ? 'neg' : ''}" data-n="bud${bud < used}">${b1.replace('−', '')}</b><span class="soft">已用 ${pct}%${b2 ? '・' + b2.replace('−', '') : ''}</span>${dyT}</div>` : '<div class="card">預算<b>還沒設定</b><span class="soft">在「旅程與成員」填</span></div>'}</section>`;
     const spent = all.filter(e => e.date === d).sort(C.byOrder);
     const before = `<section><h2>出發前還要做 <a class="btn sm" href="#todo">${todo.length ? '全部 ' + todo.length + ' 項' : '待辦清單'}</a></h2>${todo.length ? `<div class="card pad">${todo.slice(0, 4).map(i => ck(i)).join('')}</div>` : '<div class="empty">目前沒有待辦</div>'}</section>`;
-    if (!day) return `<section class="card">${art}<div class="pad">${left > 0 ? `<p>距離出發</p><p class="big num">${left} 天</p>` : '<p class="big">旅程已結束</p>'}<p>${range(t.start, t.end)}，共 ${C.nDays(t)} 天・${t.members.length} 人</p></div></div></section>${quick()}${hereCard(left > 0)}${left === 1 ? eveCard(t, d, null) : ''}${mine(t)}${mem}
+    if (!day) return `${warnBars(d)}<section class="card">${art}<div class="pad">${left > 0 ? `<p>距離出發</p><p class="big num">${left} 天</p>` : '<p class="big">旅程已結束</p>'}<p>${range(t.start, t.end)}，共 ${C.nDays(t)} 天・${t.members.length} 人</p></div></div></section>${quick()}${hereCard(left > 0)}${left === 1 ? eveCard(t, d, null) : ''}${mine(t)}${mem}
       ${left > 0 ? before : ''}
       ${t.flights[0] && left > 0 ? `<section><h2>第一段航班</h2>${flight(t.flights[0])}</section>` : ''}${boxes()}${spent.length ? `<section><h2>今天的花費 <a class="btn sm" href="#money">全部紀錄</a></h2><div class="card" style="padding:0 16px">${spent.map(e => expRow(e)).join('')}</div></section>` : ''}`;
     const up = C.nextUp(t, d, nowMin()), nx = up?.item, ck2 = C.clock(day.items), td = all.filter(e => e.date === d).sort(C.byOrder), h = stayOf(t, d), s = nx?.spot && t.spots[nx.spot], [c1, c2] = two(td);
     const tmr = up?.date === C.addDay(d, 1), nxt = nx ? `<p>${up.date > d ? '明天第一站' : '下一站'}・${esc(nx.t)}</p><h3>${esc(nx.txt)}</h3><p class="soft">${esc(nx.sub)}</p><div class="row" style="margin-top:10px">${s ? `<a class="btn y" target="_blank" rel="noopener" href="${esc(mapOf(s))}">導航</a>${s.mc ? `<button class="btn" data-a="copy" data-v="${esc(s.mc)}">複製 MapCode</button>` : ''}` : ''}${ro() ? '' : `<button class="btn" data-a="addFrom" data-id="${esc(nx.id)}">在這裡記帳</button>`}</div>` : '';
-    return `<section class="card">${art}<div class="pad"><p>${day.pre ? `行前，${left === 1 ? '明天' : left + ' 天後'}出發` : `${C.dayNo(t, day)}，共 ${C.nDays(t)} 天`}・${t.members.length} 人・${md(d)}（${wd(d)}）${now()}</p><h1>${esc(day.title || t.name)}</h1>${wxLine(d)}${sunCard(d)}</div></div></section>${quick()}${hereCard(true)}${mine(t)}${day.pre && todo.length ? before : ''}
+    return `${warnBars(d)}<section class="card">${art}<div class="pad"><p>${day.pre ? `行前，${left === 1 ? '明天' : left + ' 天後'}出發` : `${C.dayNo(t, day)}，共 ${C.nDays(t)} 天`}・${t.members.length} 人・${md(d)}（${wd(d)}）${now()}</p><h1>${esc(day.title || t.name)}</h1>${wxLine(d)}${sunCard(d)}</div></div></section>${quick()}${hereCard(true)}${mine(t)}${day.pre && todo.length ? before : ''}
       ${tmr ? eveCard(t, d, up, `<div class="next pad">${nxt}</div>`) : (nx ? `<section class="card next pad">${nxt}</section>` : '') + eveCard(t, d, up)}
       ${boxes(`<div class="card">今天花費<b class="num" data-n="day">${c1}</b><span class="soft num">${c2 ? c2 + '・' : ''}${td.length} 筆</span></div>`)}
       ${todayStamps(t, d)}
@@ -330,7 +331,7 @@ function render(top) {
     if (f === 'q' && v === 'money' && !top) $('#list').innerHTML = expList(); else if (['tq', 'fq', 'cA', 'cB'].includes(f) && !top) { /* 正在打字，不要搶焦點 */ } else { move(v); $('#app').innerHTML = html; keepMoving(); rollNums(); }
     lastHtml = html; const s = $('.days'), b = s?.querySelector('[aria-pressed=true]'); if (b) s.scrollLeft = b.offsetLeft - s.offsetLeft - 90;
   }
-  if (v === 'now') loadNow(); if (v === 'backup') loadBackup(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
+  if (v === 'now') loadNow(); if (v === 'now' || v === 'today') loadWarn(); if (v === 'backup') loadBackup(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
   if (top) scrollTo(0, 0);
 }
 
@@ -743,10 +744,38 @@ async function loadNow(force) {
   } catch { /* 留著上次的，兩分鐘後再試 */ } finally { c.busy = false; show(); }
 }
 // 日本：15 公里內有測站就用氣象廳實測
-async function nearObs(p) {
-  let s = await store.get('jmaobs'); if (!s || Date.now() - s.at > 30 * 864e5) { s = { at: Date.now(), list: X.obsSites(await getJson(EXT.jma + 'const/amedastable.json')) }; store.put('jmaobs', s); }
-  const id = X.nearSite(s.list, [p.lat, p.lon]); if (!id) return null; for (const f of X.siteFiles(id, Date.now())) { const o = X.obsOf(await getJson(EXT.jma + 'data/point/' + f).catch(() => null)); if (o) return { ...o, n: s.list.find(x => x[0] === id)[3] }; } return null;
+async function obsList() {
+  let s = await store.get('jmaobs'); if (!s || Date.now() - s.at > 30 * 864e5) { s = { at: Date.now(), list: X.obsSites(await getJson(EXT.jma + 'const/amedastable.json')) }; store.put('jmaobs', s); } return s.list;
 }
+async function nearObs(p) {
+  const l = await obsList(), id = X.nearSite(l, [p.lat, p.lon]); if (!id) return null; for (const f of X.siteFiles(id, Date.now())) { const o = X.obsOf(await getJson(EXT.jma + 'data/point/' + f).catch(() => null)); if (o) return { ...o, n: l.find(x => x[0] === id)[3] }; } return null;
+}
+/* 氣象警報（只有日本）：座標查市町村，再看負責的氣象台發了什麼。查不到就說查不到，不說沒有 */
+const AW = {}, awKey = p => ['warn', p.lat, p.lon].join(':'), inJP = () => COUNTRY[T().cur] === COUNTRY.JPY, hrs = c => Math.floor((Date.now() - c.at) / 36e5), known = c => c?.l && Date.now() - c.at < 12 * 3600e3;   // 超過 12 小時就不能再拿來用
+const warnDays = d => { const o = new Map(); T().days.filter(x => x.date >= d && x.date <= C.addDay(d, 2)).forEach(x => o.has(x.area || '') || o.set(x.area || '', x.date)); return [...o]; };   // 今天起三天內要去的地區
+async function warnOf(p, files) {
+  let m = await store.get('jmaarea'); if (!m || Date.now() - m.at > 30 * 864e5) { m = { at: Date.now(), m: W.areas(await (files.area ||= getJson(EXT.jmaw + 'common/const/area.json'))) }; store.put('jmaarea', m); }
+  const ask = async (lat, lon) => (await getJson(EXT.muni + '?' + new URLSearchParams({ lat, lon }))).results?.muniCd, k = ['muni', p.lat, p.lon].join(':'); let u = await store.get(k);
+  if (u == null) { u = await ask(p.lat, p.lon); if (!u) { const l = await obsList(), id = X.nearSite(l, [p.lat, p.lon]), s = l.find(x => x[0] === id); u = s && await ask(s[1], s[2]) || ''; } store.put(k, u); }   // 港口的座標常常落在海上，改用附近測站的
+  if (!u) return { out: true, l: null }; const codes = W.codesOf(m.m, u), f = codes.length && m.m[codes[0]][1], l = f ? W.alerts(await (files[f] ||= getJson(EXT.jmaw + `warning/data/r8/${f}.json`)), codes, Date.now()) : null; if (!l) throw new Error('查不到');
+  return { out: false, codes, n: W.nameOf(m.m, codes), l: l.map(a => ({ ...a, at: a.c.length < codes.length ? a.c.map(c => m.m[c][0]).join('、') : '' })) };
+}
+async function loadWarn(force) {
+  if (!has() || !inJP()) return; const id = sync.id, files = {}, v = view(), ps = (v === 'now' ? [nowArea(U.na)] : warnDays(today()).map(x => x[0])).map(wxFor).filter(Boolean), show = () => { if (sync?.id === id && ['now', 'today'].includes(view())) render(); };
+  await Promise.all(ps.map(async p => {
+    const k = awKey(p); if (!AW[k]) { const s = await store.get(k); AW[k] ||= { at: 0, try: 0, ...s, busy: false }; if (s) show(); } const c = AW[k];
+    if (c.busy || !navigator.onLine || !force && (Date.now() - c.at < 10 * 60e3 || Date.now() - c.try < 120e3)) return; c.busy = true; c.try = Date.now(); if (force) show();
+    try { Object.assign(c, await warnOf(p, files), { at: Date.now() }); store?.put(k, { ...c, busy: false }); } catch { /* 留著上次的，兩分鐘後再試 */ } finally { c.busy = false; show(); }
+  }));
+}
+function warnCard(p) {
+  if (!p || !inJP()) return ''; const c = AW[awKey(p)], h = c && hrs(c), page = W.page(c?.codes?.[0] || ''), link = (u, t) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(u)}">${t}</a>`; if (c?.out) return ''; const again = '<button class="btn sm" data-a="warnGo">重查警報</button>', road = link(W.road(p), '查道路封閉');
+  if (!known(c)) return `<section class="card pad warns">${!c || c.busy || !c.try && navigator.onLine ? '<p>正在查有沒有警報</p>' : `<p><b>現在警報查不到</b></p><p class="soft">不代表沒有警報，開車前請看氣象廳網站</p><div class="row">${again}${link(c?.codes ? page : W.page('').split('#')[0], '看氣象廳網站')}${road}</div>`}</section>`;
+  const at = h ? `${h} 小時前查的，現在可能不一樣` : new Date(c.at).toTimeString().slice(0, 5) + ' 查的'; if (!c.l.length) return `<section class="card pad warns ok"><p><b>${h ? `${h} 小時前沒有警報` : '目前沒有警報'}</b></p><p class="soft num">${esc(c.n)}・氣象廳資料・${at}</p><div class="row">${road}${h ? again : ''}</div></section>`;
+  return `<section class="card pad warns l${c.l[0].lv}"><h2>${esc(c.n)}的警報和注意報</h2><ul>${c.l.map(a => `<li><b class="l${a.lv}">${esc(a.n)}</b>${a.jp !== a.n || a.at ? `<small>${esc([a.jp !== a.n && a.jp, a.at && '只有' + a.at].filter(Boolean).join('・'))}</small>` : ''}</li>`).join('')}</ul>${W.tips(c.l).map(x => `<p>${x}</p>`).join('')}<p class="soft">注意報是提醒小心，警報是可能發生災害</p><div class="row">${link(page, '看氣象廳原文')}${road}${h ? again : ''}</div><p class="soft num">氣象廳資料・${at}</p></section>`;
+}
+// 首頁：三天內要去的地方有警報以上才出現，注意報太常有就不吵人
+const warnBars = d => !inJP() ? '' : warnDays(d).map(([a, date]) => { const p = wxFor(a), c = p && AW[awKey(p)], l = known(c) ? c.l.filter(x => x.lv >= 30) : []; if (!l.length) return ''; const h = hrs(c); return `<button class="card warnbar" data-a="nowAt" data-v="${esc(a)}"><span aria-hidden="true">⚠️</span><span class="g"><small>${['今天', '明天', '後天'][diffDay(d, date)]}要去的${esc(a || c.n)}${h ? `・${h} 小時前查的` : ''}</small><b>${l.map(x => esc(x.n)).join('、')}</b><small>點一下看該怎麼做</small></span><span aria-hidden="true">›</span></button>`; }).join('');
 const camCard = c => { const pic = c.v ? shot(c) : `<span class="nopic">${qi('now')}</span>`; return `<div class="card cam">${c.url ? `<a class="shot" target="_blank" rel="noopener" href="${esc(c.url)}">${pic}<i>打開網頁</i></a>` : `<button class="shot" data-a="camPlay" data-id="${esc(c.id)}" aria-label="播放 ${esc(c.n)}">${pic}<i>▶ 看即時</i></button>`}<div class="li"><div class="g">${esc(c.n)}</div>${edit('cam', c.id, '修改 ' + c.n)}</div></div>`; };
 function nowWx(a, p) {
   const set = ro() ? '' : `<button class="btn sm" data-a="wx" data-v="${esc(a)}">${p ? '換天氣地點' : '設定天氣地點'}</button>`; if (!p) return `<div class="empty" style="margin-bottom:18px"><p>還不知道${a ? `「${esc(a)}」` : '這裡'}在哪裡，所以沒有天氣</p>${set}</div>`;
@@ -760,7 +789,7 @@ function nowWx(a, p) {
 }
 Object.assign(V, { now() {
   const t = T(), l = X.areasOf(t), a = nowArea(U.na), p = wxFor(a), cs = camsIn(t, a), k = LIVE[t.cur] || 'live camera';
-  return back('當地現況') + (l.length > 1 ? `<div class="chips">${l.map(x => `<button data-a="ui" data-k="na" data-v="${esc(x)}" aria-pressed="${x === a}">${esc(x || '其他')}</button>`).join('')}</div>` : '') + `<section><h2>現場畫面 ${add('cam', '＋ 新增')}</h2>${cs.map(camCard).join('') || '<div class="empty">把當地的直播加進來，出發前就能先看雪況</div>'}<p class="row" style="margin-top:10px"><a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?${esc(new URLSearchParams({ search_query: `${a || p?.n || t.name} ${k}`, sp: 'EgJAAQ==' }))}">在 YouTube 找這裡的直播</a></p>${cs.some(c => c.v) ? '<p class="soft" style="margin-top:6px">縮圖是最近的畫面，點一下才會播放</p>' : ''}</section>` + nowWx(a, p);
+  return back('當地現況') + (l.length > 1 ? `<div class="chips">${l.map(x => `<button data-a="ui" data-k="na" data-v="${esc(x)}" aria-pressed="${x === a}">${esc(x || '其他')}</button>`).join('')}</div>` : '') + warnCard(p) + `<section><h2>現場畫面 ${add('cam', '＋ 新增')}</h2>${cs.map(camCard).join('') || '<div class="empty">把當地的直播加進來，出發前就能先看雪況</div>'}<p class="row" style="margin-top:10px"><a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?${esc(new URLSearchParams({ search_query: `${a || p?.n || t.name} ${k}`, sp: 'EgJAAQ==' }))}">在 YouTube 找這裡的直播</a></p>${cs.some(c => c.v) ? '<p class="soft" style="margin-top:6px">縮圖是最近的畫面，點一下才會播放</p>' : ''}</section>` + nowWx(a, p);
 } });
 
 /* ── 備份整趟旅程、從備份還原 ── */
@@ -1077,7 +1106,7 @@ Object.assign(A, {
   wx(b) { const p = wxAt(b.v); sheet('wx', { id: p?.id, area: b.v, q: p?.n || b.v, res: null, pick: '' }); },
   wish: b => sheet('wish', { t: '', note: '', ...T().wish.find(x => x.id === b.id) }), vote(b) { let had; act(t => { const id = `vote:${b.id}:${me()}`, i = t.vote.findIndex(v => v.id === id), n = { id, w: b.id, by: me(), ...(b.v !== 'yes' && { v: b.v }) }; if (i < 0) t.vote.push(n); else if ((t.vote[i].v || 'yes') === b.v) had = t.vote.splice(i, 1)[0].say; else t.vote[i] = { ...t.vote[i], v: n.v || '' }; }, () => had ? '已取消投票，你寫的意見也一起收回' : ''); },   // 沒寫意見的，取消投票不必提示
   voteSay: b => sheet('voteSay', { id: `vote:${b.id}:${me()}`, t: T().wish.find(x => x.id === b.id).t, say: T().vote.find(v => v.id === `vote:${b.id}:${me()}`)?.say || '' }),
-  nowAt(b) { U.na = b.v; if (view() === 'now') render(1); else location.hash = 'now'; }, nowGo: () => loadNow(true), camPlay: b => sheet('camPlay', T().cam.find(c => c.id === b.id)),
+  nowAt(b) { U.na = b.v; if (view() === 'now') render(1); else location.hash = 'now'; }, nowGo: () => loadNow(true), warnGo: () => loadWarn(true), camPlay: b => sheet('camPlay', T().cam.find(c => c.id === b.id)),
   cam(b) { const c = T().cam.find(c => c.id === b.id), l = c ? c.url || (c.c ? `https://www.youtube.com/channel/${c.c}` : `https://youtu.be/${c.v}`) : ''; sheet('cam', { n: '', area: nowArea(U.na), ...c, link: l, link0: c ? l : null }); },
   voteAsk: () => sendText(X.voteText(T()) + '\n' + link()),
   wishPlan(b) { const w = T().wish.find(x => x.id === b.id), d = T().days; sheet('item', { t: '', txt: w.t, sub: w.note || '', tr: [], date: (d.find(x => !x.pre && x.date >= today()) || C.firstDay(T())).date, sp: { name: w.t }, wish: w.id }); },
@@ -1098,7 +1127,7 @@ async function openTrip(id) {
   await store.put('cur', id); unwatch = api.watch(id, soon); if (view() === 'game') loadOldGame(); render(); loadWx();
 }
 let st; const soon = () => { clearTimeout(st); st = setTimeout(() => sync?.sync(), 400); };
-const awake = () => { if (document.visibilityState === 'visible' && user && sync) { sync.sync(); loadWx(); } };
+const awake = () => { if (document.visibilityState === 'visible' && user && sync) { sync.sync(); loadWx(); loadWarn(); } };
 addEventListener('online', () => { lastHtml = ''; awake(); if (!dlg.open && !U.going?.trip) invited(); }); addEventListener('offline', () => { if (sync) { sync.online = false; render(); } }); document.addEventListener('visibilitychange', awake); setInterval(awake, 15000);
 let starting = null;
 async function enter(u) {
