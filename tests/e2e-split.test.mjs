@@ -59,7 +59,8 @@ test('行程頁：每天的圖不一樣，跟著那天的天氣、地點、交�
 });
 test('邀請連結：複製出來的網址帶著邀請碼', async () => {
   await A.p.evaluate(() => { window.cp = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async v => { window.cp = v; } } }); });
-  await A.go('info'); await A.tap('複製邀請連結'); await A.see('邀請連結已複製'); assert.equal(await A.p.evaluate(() => window.cp), URL_ + '#join=JOIN77');
+  await A.go('info'); await A.tap('複製邀請連結'); await A.see('邀請連結已複製'); const cp = await A.p.evaluate(() => window.cp); assert.equal(cp, URL_ + '?openExternalBrowser=1#join=JOIN77', '帶著 LINE 的設定，從 LINE 點開才會用手機的瀏覽器');
+  const L = await P.open('從 LINE 點開', B, cp); await L.see('旅伴邀請你'); assert.equal(await L.p.evaluate(() => location.search + location.hash), '', '網址收乾淨，之後加到主畫面或再分享不會帶著');
 });
 test('旅伴點連結：不用打邀請碼、不用註冊，選自己是誰就進去', async () => {
   const G = await P.open('乙', B, URL_ + '#join=join77'); await G.see('旅伴邀請你'); await G.shot('124邀請'); await G.tap('免註冊，直接加入'); await G.see('加入「四人旅行」', 9000); await G.tap('小美'); await G.ok('已加入 四人旅行'); await G.synced();

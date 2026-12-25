@@ -127,7 +127,8 @@ function myBal(t) {
   return v > .5 ? { v, c: 'get', t: `${who || '大家'}要還你` } : v < -.5 ? { v: -v, c: 'owe', t: who ? `你還要給 ${who}` : '你還要付' } : { v: 0, c: '', t: '你已經結清' };
 }
 const mine = t => { const b = myBal(t); return b.v && t.members.length > 1 ? `<button class="card bal strip ${b.c}" data-a="goSplit">${av(me())}<span class="g">${b.t}</span><b class="num">${nt(b.v)}</b><span aria-hidden="true">›</span></button>` : ''; };
-const link = () => location.origin + location.pathname + '#join=' + encodeURIComponent(T().code);
+// openExternalBrowser 是 LINE 官方參數：從 LINE 點開時用手機的瀏覽器，免註冊的身分才不會留在 LINE 裡面
+const link = () => location.origin + location.pathname + '?openExternalBrowser=1#join=' + encodeURIComponent(T().code);
 
 /* ── 各頁 ── */
 const V = {
