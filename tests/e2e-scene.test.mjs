@@ -1,0 +1,24 @@
+// 活的首頁與換封面
+import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import os from 'os'; import path from 'path';
+import { P, launch, wait, errs, over } from './phone.mjs'; import { start } from './server.mjs'; import * as C from '../v2/core.js';
+const PORT = 6104, today = C.local(new Date()), d2 = C.addDay(today, 2); let S, B, A, plan, jpg; const rows = async (q, a) => (await S.db.query(q, a)).rows, cover = async () => (await rows('select cover_photos c from trips'))[0].c?.[0], sc = () => A.p.$eval('.hero .scene', e => ({ ...e.dataset }));
+const clock = iso => A.p.evaluate(iso => { const D = window.RealDate ||= Date, off = iso ? new D(iso) - D.now() : 0; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off); } static now() { return D.now() + off; } }; }, iso);
+before(async () => {
+  S = await start(PORT); const y = today.slice(0, 4), days = Array.from({ length: 3 }, (_, i) => C.addDay(today, i)); S.ext.wx = () => ({ daily: { time: days, weather_code: [73, 61, 0], temperature_2m_max: [1, 8, 9], temperature_2m_min: [-6, 4, 5], precipitation_probability_max: [80, 90, 0] } });
+  B = await launch(); A = await P.open('甲', B, `http://localhost:${PORT}/v2/`); plan = path.join(os.tmpdir(), 'trip-scene.json'); jpg = path.join(os.tmpdir(), 'trip-scene.jpg'); fs.writeFileSync(jpg, await A.p.screenshot({ type: 'jpeg' }));
+  fs.writeFileSync(plan, JSON.stringify({ v: 1, name: '風景之旅', start: today, end: d2, currency: 'JPY', cover: 'art/hokkaido.svg', docs: [{ id: 'spot:a', kind: 'spot', data: { name: '運河', ll: '43.2,141' } }, { id: 'i:1', kind: 'item', data: { d: d2, o: 1, t: '10:00', txt: '坐船', spot: 'a', tr: ['船'] } }, { id: 'i:0', kind: 'item', data: { d: today, o: 1, t: '23:59', txt: '去車站', spot: 'a', tr: ['JR'] } }, { id: 'wx:1', kind: 'wx', data: { area: '', n: '札幌', lat: 43.06, lon: 141.35 } }] }));
+  await A.login('a@test.test'); await A.tap('建立新旅程'); await A.tap('用行程檔'); await A.file('[data-file=trip]', plan); await A.see('已選'); await A.fill('me', '阿明'); await A.ok('旅程已建立'); await A.synced(); await A.go('today');
+});
+after(async () => { await B?.close(); S?.close(); for (const f of [plan, jpg]) f && fs.existsSync(f) && fs.unlinkSync(f); });
+test('首頁風景：今天下雪就下雪，下一站搭電車就坐電車，旅伴坐在上面', async () => { await A.p.waitForSelector('.scene[data-wx=snow]', { timeout: 6000 }); const s = await sc(); assert.equal(s.ride, 'train'); assert.equal(s.land, 'snow'); assert.ok(await over(A) <= 1); });
+test('時間不同，天空就不同：中午、傍晚、半夜', async () => { for (const [h, w, f] of [['03:00', 'day', '97白天'], ['14:00', 'night', '98夜晚']]) { await clock(`${today}T${h}:00Z`); await A.go('money'); await A.go('today'); await wait(300); assert.equal((await sc()).time, w); await A.shot(f); } await clock(''); });
+test('點一下車子會跳一下；重畫畫面時動畫不會從頭開始', async () => { await A.go('today'); await A.sel('[data-a=honk]'); assert.ok(await A.p.$('.scene.honk')); const t0 = await A.p.$eval('.scene', e => e.style.getPropertyValue('--t0')); assert.match(t0, /^-\d/); });
+test('換封面：行程附的插畫、自己的照片、會動的風景，三種都能換來換去', async () => {
+  await A.sel('[data-a=cover]'); await A.see('會動的風景'); await A.shot('99換封面'); await A.tap('行程附的插畫'); await A.see('封面已更新'); await A.synced(); assert.match(await cover(), /art\/hokkaido\.svg#still$/); assert.equal(await A.p.$('.hero .scene'), null); assert.ok(await A.p.$('.hero img'));
+  await A.sel('[data-a=cover]'); await A.tap('會動的風景'); await A.see('封面已更新'); await A.synced(); assert.match(await cover(), /art\/hokkaido\.svg$/); await A.p.waitForSelector('.hero .scene');
+  await A.sel('[data-a=cover]'); const [c] = await Promise.all([A.p.waitForFileChooser(), A.tap('選一張照片')]); await c.accept([jpg]); await A.see('封面已更新'); await A.synced(); assert.match(await cover(), /covers\//); await wait(200); assert.equal(await A.p.$('.hero .scene'), null); assert.equal(await A.p.$('dialog[open]'), null, '選完要自動關掉視窗');
+  await A.sel('[data-a=cover]'); await A.tap('會動的風景'); await A.see('封面已更新'); await A.synced(); assert.match(await cover(), /art\/live\.svg$/); await A.p.waitForSelector('.hero .scene'); assert.equal((await fetch(await cover())).status, 200, '舊版也看得到這張圖');
+});
+test('出發前：第一段是飛機，風景就坐飛機；用第一天的天氣', async () => { const s = C.addDay(today, 5), e = C.addDay(today, 6); await rows(`update trips set start_date=$1,end_date=$2`, [s, e]); await rows(`insert into trip_docs(trip_id,id,kind,data) select id,'flight:1','flight',$1::jsonb from trips`, [JSON.stringify({ d: s, no: 'JX850', from: '台中', to: '札幌' })]); await A.sync(); await A.go('today'); await A.see('距離出發'); assert.equal((await sc()).ride, 'plane'); await A.shot('100出發前'); });
+test('登入畫面也有會動的風景', async () => { const G = await P.open('乙', B, `http://localhost:${PORT}/v2/`); await G.see('登入'); assert.ok(await G.p.$('.scene')); });
+test('整段測試沒有程式錯誤', () => assert.deepEqual(errs, []));

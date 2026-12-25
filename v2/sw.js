@@ -1,7 +1,7 @@
 // 離線快取：程式檔案全部存在手機裡，打開時直接用；背景檢查到新版才整批換掉。
 // 新增程式檔案時，要加進這個清單。
-const FILES = ['./', 'app.css', 'app.js', 'api.js', 'config.js', 'core.js', 'data.js', 'sync.js', 'tools.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg'];
-const APP = 'trip-v2-app', FONT = 'trip-v2-font', PHOTO = 'trip-v2-photo', MAX = 300;
+const FILES = ['./', 'app.css', 'app.js', 'api.js', 'config.js', 'core.js', 'data.js', 'say.js', 'geo.js', 'map.js', 'stamp.js', 'scene.js', 'film.js', 'leaflet.js', 'leaflet.css', 'sync.js', 'tools.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg', 'art/live.svg'];
+const APP = 'trip-v2-app', FONT = 'trip-v2-font', PHOTO = 'trip-v2-photo', TILE = 'trip-v2-tile', MAX = 300;   // TILE：看過的地圖留在手機裡，沒網路也看得到
 const fresh = () => Promise.all(FILES.map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status); return [f, r]; }));
 const save = async a => { const c = await caches.open(APP); for (const [f, r] of a) await c.put(f, r); };
 self.addEventListener('install', e => e.waitUntil(fresh().then(save).then(() => self.skipWaiting())));
@@ -23,5 +23,6 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET') return;
   if (u.origin === location.origin) { if (!u.pathname.startsWith(new URL('./', location).pathname)) return; return e.respondWith(caches.open(APP).then(c => c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true })).then(r => r || fetch(e.request))); }
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) return e.respondWith(keep(FONT, e.request));
+  if (u.hostname === 'tile.openstreetmap.org') return e.respondWith(keep(TILE, e.request, 600));
   if (e.request.destination === 'image' && u.pathname.includes('/storage/v1/object/public/')) e.respondWith(keep(PHOTO, e.request, MAX).catch(() => fetch(e.request)));
 });

@@ -1,0 +1,45 @@
+// 地圖用的純計算：座標、距離、投影、路線順序。不碰畫面與網路。
+import { stayOf } from './core.js';
+// 地點的座標存成文字「緯度,經度」，跟地點的其他欄位一樣可以直接存檔
+export function ll(s) { const m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(s?.ll || ''); return m && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180 ? [+m[1], +m[2]] : null; }
+export const llText = p => p.map(v => +v.toFixed(5)).join(',');
+const R = Math.PI / 180;
+export function dist([a, b], [c, d]) { const h = Math.sin((c - a) * R / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin((d - b) * R / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }   // 公里
+export const km = v => v < 1 ? Math.round(v * 100) * 10 + ' 公尺' : v < 10 ? v.toFixed(1) + ' 公里' : Math.round(v).toLocaleString() + ' 公里';
+
+/* ── 找座標 ── */
+export function queries(s) {
+  const n = (s.name || '').trim(), m = /^(.*?)[（(](.+?)[)）]\s*$/.exec(n), a = (s.addr || '').trim(), near = a.replace(/\s*[\d０-９一二三四五六七八九十]+(?:丁目|番|号|號|[-－‐ー−]).*$/, ''), inner = m && (m[2].length > 3 || /[ぁ-んァ-ヶ]/.test(m[2])) ? m[2] : '';
+  return [...new Set([s.q, n, m?.[1], inner, a, near].map(x => (x || '').trim()).filter(x => x.length > 1))];
+}
+export function choose(res, anchor, max = 120) {   // max：離當天其他行程超過這個公里數，就當作找錯了
+  const a = (res || []).map(r => [+r.lat, +r.lon]).filter(p => p.every(isFinite)); if (!a.length) return null; if (!anchor) return a[0];
+  const b = a.sort((x, y) => dist(x, anchor) - dist(y, anchor))[0]; return dist(b, anchor) <= max ? b : null;
+}
+const used = T => { const r = new Map(); T.days.forEach((d, i) => { d.items.forEach(x => { if (x.spot && T.spots[x.spot] && !r.has(x.spot)) r.set(x.spot, i); }); const h = stayOf(T, d.date); if (h?.spot && T.spots[h.spot] && !r.has(h.spot)) r.set(h.spot, i); }); return r; };
+export const missing = T => [...used(T)].filter(([k]) => !ll(T.spots[k])).map(([k, i]) => ({ k, day: i, area: T.days[i].area || '' }));
+// 這個地點大概在哪：同一天已經有位置的地點取平均，沒有就用那個地區的天氣地點，再沒有就看前後一天
+export function anchor(T, k) {
+  const i = used(T).get(k); if (i == null) return null; const on = d => (d?.items || []).map(x => x.spot).concat(d ? stayOf(T, d.date)?.spot : []).filter(s => s && s !== k).map(s => ll(T.spots[s])).filter(Boolean);
+  const avg = a => a.length ? [0, 1].map(j => a.reduce((s, p) => s + p[j], 0) / a.length) : null, w = T.wx.find(x => (x.area || '') === (T.days[i].area || ''));
+  return avg(on(T.days[i])) || (w ? [w.lat, w.lon] : null) || (T.days[i].area ? avg(T.days.filter(d => d.area === T.days[i].area).flatMap(on)) : null);
+}
+
+/* ── 路線 ── */
+export function stops(T, only) {
+  const out = [];
+  T.days.forEach((d, day) => {
+    if (only != null && only !== day) return; let last = null; const put = (k, x) => { const p = ll(T.spots[k]); if (!p || k === last) return; last = k; out.push({ day, date: d.date, k, p, name: T.spots[k].name || '', t: '', txt: '', tr: '', stay: false, ...x }); };
+    d.items.forEach(i => { if (i.spot && T.spots[i.spot]) put(i.spot, { t: i.t || '', txt: i.txt, tr: i.tr?.[0] || '', id: i.id, must: !!i.must }); });
+    const h = stayOf(T, d.date); if (h?.spot && T.spots[h.spot]) put(h.spot, { stay: true });
+  });
+  return out;
+}
+export const pathKm = s => s.reduce((v, x, i) => i ? v + dist(s[i - 1].p, x.p) : 0, 0);
+// 兩點之間畫成微微彎的線，來回時不會疊在一起
+export function curve(a, b, n = 24, bend = .16) { const c = [(a[0] + b[0]) / 2 + (b[1] - a[1]) * bend, (a[1] + b[1]) / 2 - (b[0] - a[0]) * bend]; return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return t === 0 ? [...a] : t === 1 ? [...b] : [0, 1].map(j => (1 - t) ** 2 * a[j] + 2 * t * (1 - t) * c[j] + t * t * b[j]); }); }
+
+/* ── 投影（標準的網路地圖圖磚） ── */
+export const proj = ([a, o], z) => { const n = 256 * 2 ** z; return [(o + 180) / 360 * n, (1 - Math.asinh(Math.tan(a * R)) / Math.PI) / 2 * n]; };
+export const unproj = ([x, y], z) => { const n = 256 * 2 ** z; return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) / R, x / n * 360 - 180]; };
+export function fit(ps, w, h, pad, max = 14) { const q = ps.map(p => proj(p, 0)), lo = [0, 1].map(j => Math.min(...q.map(p => p[j]))), hi = [0, 1].map(j => Math.max(...q.map(p => p[j]))); const z = Math.min(max, Math.log2((w - 2 * pad) / Math.max(hi[0] - lo[0], 1e-9)), Math.log2((h - 2 * pad) / Math.max(hi[1] - lo[1], 1e-9))); return { c: unproj([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2], 0), z: Math.max(2, z) }; }
