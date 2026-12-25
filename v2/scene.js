@@ -11,6 +11,11 @@ function sunAt(date, lat, lon) {
   const h = mod((280.46062 + 360.98564737 * n + lon) * R - ra + Math.PI, 2 * Math.PI) - Math.PI; return { alt: Math.asin(Math.sin(lat * R) * Math.sin(dec) + Math.cos(lat * R) * Math.cos(dec) * Math.cos(h)) / R, pm: h > 0 };
 }
 export const sun = (d, lat, lon) => sunAt(d, lat, lon).alt;
+// 那一天當地的日出日落（太陽上緣碰到地平線是 -0.833 度）；永晝、永夜或沒有座標就是 null
+export function sunTimes(date, lat, lon) {
+  const noon = Date.parse(date + 'T12:00Z') - lon * 24e4, up = t => sun(new Date(t), lat, lon) > -.833; if (!up(noon) || up(noon + 432e5) || up(noon - 432e5)) return null;
+  const edge = far => { let a = noon, b = noon + far; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (up(m)) a = m; else b = m; } return new Date(a); }; return { rise: edge(-432e5), set: edge(432e5) };
+}
 export function moon(d) { const n = days(d), m = R * (134.963 + 13.064993 * n), s = R * (357.529 + .98560028 * n), D = 297.850 + 12.19074912 * n; return mod(D + 6.289 * Math.sin(m) - 2.1 * Math.sin(s) + 1.274 * Math.sin(2 * D * R - m) + .658 * Math.sin(2 * D * R), 360) / 360; }   // 0 新月、0.25 上弦、0.5 滿月
 const wxOf = c => c >= 95 && c <= 99 ? 'storm' : c >= 71 && c <= 77 || c === 85 || c === 86 ? 'snow' : c >= 51 && c <= 67 || c >= 80 && c <= 82 ? 'rain' : c === 45 || c === 48 ? 'fog' : c === 2 || c === 3 ? 'cloud' : 'clear';
 const heavy = c => c === 75 || c === 86 ? 3 : c === 73 ? 2 : 1;   // 雪有多大

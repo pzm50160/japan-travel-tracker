@@ -84,6 +84,16 @@ export const siteFiles = (id, ms) => [9, 6].map(h => { const s = new Date(ms + h
 export const snowOf = j => Object.keys(j || {}).sort().reverse().map(k => j[k].snow).find(s => s && s[0] != null && s[1] === 0)?.[0] ?? null;   // 第二個數字是品質，0 才是正常
 export function snowText(now, fall) { const real = now.snow != null, cm = Math.round(real ? now.snow : (now.depth || 0) * 100), f = Math.round(fall || 0); return [cm && `積雪${real ? ' ' : '約 '}${cm} 公分`, f && `今天新雪 ${f} 公分`].filter(Boolean); }
 
+/* ── 日落倒數、明天預告 ── */
+export const span = m => { m = Math.max(1, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return [h && h + ' 小時', r && r + ' 分'].filter(Boolean).join(' '); };
+// 晚上六點後，或今天的行程都結束了（下一站已經是明天）才預告。up 是 nextUp 的結果
+export function eve(T, date, min, up) {
+  const next = addDay(date, 1), day = T.days.find(d => d.date === next); if (!day || !(min >= 1080 || up?.date === next)) return null;
+  const a = stayOf(T, date), b = stayOf(T, next), k = day.items.findIndex(i => toMin(i.t) != null), drive = /自駕|開車/.test(day.move + day.items.flatMap(i => i.tr || []).join());
+  return { day, first: day.items.slice(0, k < 0 ? 1 : k + 1), way: day.fuel?.sum || day.move || '', drive, out: !!a && a !== b, stay: b && b !== a ? b : null };
+}
+export const snowDrive = (w, drive) => drive && w?.s >= 5 ? `會下大約 ${Math.round(w.s)} 公分的雪，開車多留一點時間` : '';   // 五公分以上路面就會明顯變慢；去年的資料沒有 s，不會誤報
+
 /* ── 回憶錄 ── */
 export function recap(T) {
   const by = f => Object.entries(T.exps.reduce((o, e) => { const k = f(e); if (k) o[k] = (o[k] || 0) + e.twd; return o; }, {})).sort((a, b) => b[1] - a[1]);
