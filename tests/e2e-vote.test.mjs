@@ -31,6 +31,19 @@ test('改票不會弄丟意見；改成空白就拿掉；取消投票時意見�
   await cast(A, '小樽運河', 'ok'); await A.synced(); assert.equal((await says(A, '小樽運河'))[0], '阿明（都可以）冬天太冷了，<b>下次</b>再去'); await cast(A, '小樽運河', 'ok'); await A.see('你寫的意見也一起收回'); assert.equal((await says(A, '小樽運河')).length, 1); await A.tap('復原'); await A.synced(); assert.equal((await says(A, '小樽運河')).length, 2);
   assert.match(await sayBtn(A, '小樽運河'), /修改/); await A.fill('say', ' '); await A.ok('已儲存'); await A.synced(); assert.deepEqual(await says(A, '小樽運河'), ['小美（都可以）時間夠就去']); await cast(A, '小樽運河', 'no'); await A.synced(); await G.sync();
 });
+// 有人提了新地方，旅伴不用自己去翻清單就要發現
+const bar = p => p.p.$eval('#app .votebar', e => e.innerText.replace(/\s+/g, ' ')).catch(() => null), cnt = p => p.p.$eval('#nav .cnt', e => e.textContent).catch(() => null), addWish = async (p, n) => { await p.go('wish'); await p.tap('＋ 新增想去'); await p.fill('t', n); await p.ok('已儲存'); await p.synced(); };
+test('有人提了想去的地方：旅伴停在首頁，不用重開就看到是誰提的，「更多」也有數字；提的人自己不會被提醒', async () => {
+  await G.go('today'); assert.equal(await bar(G), null); assert.equal(await cnt(G), null); await addWish(A, '野付半島'); await G.see('野付半島', 20000); /* 沒有即時通知時，每 15 秒也會自己更新 */ assert.match(await bar(G), /阿明.*野付半島.*投票/); assert.equal(await cnt(G), '1'); await G.shot('172首頁投票'); assert.ok(await over(G) <= 1);
+  await A.go('today'); await wait(300); assert.equal(await bar(A), null); assert.equal(await cnt(A), null);
+});
+test('兩個以上寫總數；別的頁面也看得到數字；清單那一列也寫幾個等你投', async () => { await addWish(A, '<b>怪名字</b>'); await G.sync(); await G.go('today'); await wait(300); assert.match(await bar(G), /2 個地方等你投票/); await G.go('money'); assert.equal(await cnt(G), '2'); await G.go('more'); await G.see('2 個等你投票'); await G.shot('173更多'); });
+test('點首頁的提醒直接到投票的地方；投完就消失；取消投票會再出現', async () => { await G.go('today'); await G.sel('#app .votebar'); await G.see('投票統計'); await cast(G, '野付半島', 'no'); await cast(G, '<b>怪名字</b>', 'ok'); await G.synced(); assert.equal(await cnt(G), null); await G.go('today'); await wait(300); assert.equal(await bar(G), null); await G.go('wish'); await cast(G, '野付半島', 'no'); await G.synced(); assert.equal(await cnt(G), '1'); });
+test('提出後可以馬上傳給旅伴；修改舊的不會再問', async () => {
+  await A.p.evaluate(() => { navigator.share = async d => { window.sh = d.text; }; }); await addWish(A, '神之子池'); await A.tap('傳給旅伴'); const t = await A.p.evaluate(() => window.sh); assert.match(t, /阿明.*神之子池/); assert.match(t, /join=VOTE77/);
+  await A.p.evaluate(() => [...document.querySelectorAll('.wish')].find(x => x.querySelector('h3').textContent === '神之子池').querySelector('[data-a=wish]').click()); await wait(400); await A.fill('note', '夏天才開'); await A.ok('已儲存'); assert.doesNotMatch(await A.text(), /傳給旅伴/);
+  for (const n of ['野付半島', '<b>怪名字</b>', '神之子池']) await S.db.query(`update trip_docs set deleted=true, updated_at=now() where trip_id='t1' and (data->>'t'=$1 or data->>'w' in (select id from trip_docs where data->>'t'=$1))`, [n]); await A.sync(); await G.sync();
+});
 test('決定要去：排進行程後，從清單拿掉，票也一起清掉；別的地方不受影響', async () => { await A.p.evaluate(() => [...document.querySelectorAll('.wish')].find(x => x.querySelector('h3').textContent === '流冰館').querySelector('[data-a=wishPlan]').click()); await A.ok('行程已儲存'); await A.synced(); await A.go('wish'); assert.equal(await card(A, '流冰館'), undefined); assert.deepEqual((await votes()).map(v => v[0]), ['vote:w1:m1', 'vote:w1:m2', 'vote:w1:m3']); });
 test('封存的旅程：看得到結果，不能投', async () => { await S.db.query(`update trips set archived=true where id='t1'`); await A.sync(); assert.equal(await A.p.$('[data-a=vote],[data-a=wishPlan],[data-a=voteAsk],[data-a=voteSay]'), null); assert.deepEqual(await says(A, '小樽運河'), ['小美（都可以）時間夠就去']); assert.match(await card(A, '小樽運河'), /不想去 1：阿明/); });
 test('整段測試沒有程式錯誤', () => assert.deepEqual(errs, []));

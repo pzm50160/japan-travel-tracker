@@ -19,3 +19,9 @@ test('意見跟著票走：寫得出是誰、投什麼、說什麼；空白的�
   assert.deepEqual(X.tally(t)[0].says, [{ by: 'm1', v: 'yes', txt: '想看企鵝' }, { by: 'm2', v: 'no', txt: '太遠了' }]);
 });
 test('提醒文字不會把別人寫的意見傳到群組', () => { const t = T(['館'], [['館', 'm2', 'no']]); t.vote[0].say = '太遠了'; assert.doesNotMatch(X.voteText(t), /太遠了/); });
+test('等我投票的：我還沒投、而且不是我自己提的；投了什麼都算投過', () => {
+  const t = { ...T(['館', '山', '海', '湖'], [['館', 'm2', 'no'], ['山', 'm1']]), end: '2027-02-24' }; t.wish[2].by = 'm2'; t.wish[3].by = 'm9';
+  assert.deepEqual(X.toVote(t, 'm2', '2027-02-01').map(w => w.t), ['山', '湖'], '館投過不想去、海是自己提的，都不用再提醒'); assert.deepEqual(X.toVote(t, 'm1', '2027-02-24').map(w => w.t), ['館', '海', '湖'], '最後一天還可以投');
+});
+test('等我投票的：旅程結束、封存、不是成員，都不提醒', () => { const t = { ...T(['館'], []), end: '2027-02-24' }; assert.deepEqual(X.toVote(t, 'm1', '2027-02-25'), []); assert.deepEqual(X.toVote({ ...t, archived: true }, 'm1', '2027-02-01'), []); assert.deepEqual(X.toVote(t, undefined, '2027-02-01'), []); });
+test('提出想去時傳給旅伴的文字：誰提的、想去哪、要做什麼', () => { const t = T(['流冰館'], []); t.wish[0].by = 'm2'; const s = X.wishText(t, t.wish[0]); for (const x of ['四人旅行', '小美', '流冰館', '投票']) assert.ok(s.includes(x), s); });

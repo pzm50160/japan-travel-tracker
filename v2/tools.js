@@ -123,6 +123,9 @@ export const tally = T => T.wish.map(w => {
   const r = { w, yes: [], ok: [], no: [], wait: [], says: [] }, by = new Map(T.vote.filter(v => v.w === w.id).map(v => [v.by, v])); for (const m of T.members) { const b = by.get(m.id), v = b?.v || 'yes', txt = b?.say?.trim(); r[b ? v : 'wait'].push(m.id); if (txt) r.says.push({ by: m.id, v, txt }); }
   r.state = r.no.length ? 'no' : r.wait.length === T.members.length ? 'none' : r.wait.length ? 'wait' : r.ok.length ? 'ok' : 'yes'; return r;
 }).sort((a, b) => b.yes.length - a.yes.length || a.no.length - b.no.length);
+// 等我投票的地方：自己提的不算；旅程結束或封存就不再提醒
+export const toVote = (T, me, d) => T.archived || d > T.end || !T.members.some(m => m.id === me) ? [] : T.wish.filter(w => w.by !== me && !T.vote.some(v => v.w === w.id && v.by === me));
+export const wishText = (T, w) => `「${T.name}」${T.members.find(m => m.id === w.by)?.n || '旅伴'}想去「${w.t}」，打開 App 投票：想去、都可以，還是不想去`;
 export function voteText(T) {   // 只提醒誰還沒投，不把誰反對傳到群組
   const a = tally(T), l = T.members.map(m => [m.n, a.filter(r => r.wait.includes(m.id)).map(r => r.w.t)]).filter(x => x[1].length); return `「${T.name}」想去的地方，還沒投票的：\n` + l.map(([n, w]) => `${n}：${w.join('、')}`).join('\n');
 }
