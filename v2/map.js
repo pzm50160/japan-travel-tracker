@@ -10,6 +10,13 @@ const RIDE = {   // 移動中的小圖示
   walk: '<circle cx="24" cy="8" r="5" fill="#F6D27A"/><path d="M24 14v12M24 26l-6 10M24 26l7 9M24 17l-8 5M24 17l8 4" fill="none" stroke-width="4"/>' };
 export const rideOf = tr => /飛機/.test(tr) ? 'plane' : /船/.test(tr) ? 'ship' : /JR|地下鐵|市電|電車|鐵|纜車/.test(tr) ? 'train' : /巴士|導覽車/.test(tr) ? 'bus' : /步行/.test(tr) ? 'walk' : 'car';
 export const legRide = (a, b, tr) => !tr && dist(a, b) > 200 ? 'plane' : rideOf(tr || '');   // 沒寫怎麼去：超過 200 公里當作飛過去
+// 出發前預載的執行核心：逐一抓進快取。save(url) 回傳是否「新存了一張」；抓不到就跳過，signal 中止就停。回傳新存張數。
+export async function preload(urls, { save, onProgress, signal, limit = 4 } = {}) {
+  let i = 0, done = 0, ok = 0; const n = urls.length;
+  const work = async () => { while (i < n) { if (signal?.aborted) return; const u = urls[i++]; try { if (await save(u)) ok++; } catch { /* 這張抓不到就跳過 */ } done++; onProgress?.(done, n); } };
+  await Promise.all(Array.from({ length: Math.min(limit, n) || 0 }, work));
+  return ok;
+}
 export const rideSvg = k => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" stroke="#3E3A39" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${RIDE[k]}</svg>`;
 let lib = null; const load = () => lib ||= new Promise((ok, no) => { const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'leaflet.css' }), s = Object.assign(document.createElement('script'), { src: 'leaflet.js', onload: () => ok(window.L), onerror: () => { lib = null; s.remove(); no(new Error('地圖載入失敗')); } }); document.head.append(l, s); });
 export async function openMap(el, { tile, esc, onPin, onTap }) {

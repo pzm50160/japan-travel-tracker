@@ -43,3 +43,14 @@ export function curve(a, b, n = 24, bend = .16) { const c = [(a[0] + b[0]) / 2 +
 export const proj = ([a, o], z) => { const n = 256 * 2 ** z; return [(o + 180) / 360 * n, (1 - Math.asinh(Math.tan(a * R)) / Math.PI) / 2 * n]; };
 export const unproj = ([x, y], z) => { const n = 256 * 2 ** z; return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) / R, x / n * 360 - 180]; };
 export function fit(ps, w, h, pad, max = 14) { const q = ps.map(p => proj(p, 0)), lo = [0, 1].map(j => Math.min(...q.map(p => p[j]))), hi = [0, 1].map(j => Math.max(...q.map(p => p[j]))); const z = Math.min(max, Math.log2((w - 2 * pad) / Math.max(hi[0] - lo[0], 1e-9)), Math.log2((h - 2 * pad) / Math.max(hi[1] - lo[1], 1e-9))); return { c: unproj([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2], 0), z: Math.max(2, z) }; }
+// 出發前要預抓的地圖圖磚 {z,x,y}（去重）。涵蓋兩種看法：
+//   概覽級＝塞得下一頁的那個縮放，整片都抓（離線看得到整趟範圍）；細節級＝每一站周邊九宮格（看各站附近）。
+export function tiles(ps, { wide = 4, tall = 6, detail = 14, around = 1, cap = 600 } = {}) {
+  if (!ps.length) return [];
+  const seen = new Map(), add = (z, x, y) => { const n = 2 ** z; if (y < 0 || y >= n) return; x = ((x % n) + n) % n; seen.set(z + '/' + x + '/' + y, { z, x, y }); };
+  const span = z => { const q = ps.map(p => proj(p, z).map(v => Math.floor(v / 256))), xs = q.map(p => p[0]), ys = q.map(p => p[1]); return { x0: Math.min(...xs), y0: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 }; };
+  let ov = 2; for (let z = 2; z <= detail; z++) { const s = span(z); if (s.w <= wide && s.h <= tall) ov = z; else break; }
+  const o = span(ov); for (let x = o.x0; x < o.x0 + o.w; x++) for (let y = o.y0; y < o.y0 + o.h; y++) add(ov, x, y);
+  for (const p of ps) { const [px, py] = proj(p, detail).map(v => Math.floor(v / 256)); for (let dx = -around; dx <= around; dx++) for (let dy = -around; dy <= around; dy++) add(detail, px + dx, py + dy); }
+  const out = [...seen.values()]; return out.length > cap ? out.slice(0, cap) : out;
+}

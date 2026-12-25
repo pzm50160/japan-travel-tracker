@@ -7,7 +7,7 @@ import * as SC from './scene.js';
 import * as CD from './cards.js';
 import { art as sightArt } from './place.js';
 import * as FM from './film.js';
-import { openMap, DAYC, rideOf } from './map.js';
+import { openMap, DAYC, rideOf, preload } from './map.js';
 import { CATS, PAYS, EMOJIS, TRANSPORT, PHRASES, SPEAK, CONTACTS, PACK_BASE, PACK_COLD, PACK_COOL, PACK_WARM, PACK_HOT, PACK_WATER, COUNTRY } from './data.js';
 import { sb, savedUser, makeStore, makeApi, photoUrl, flags, zh } from './api.js';
 import { Sync } from './sync.js';
@@ -193,10 +193,18 @@ const V = {
   },
   more() {
     const t = T(), a = t.todo.flatMap(g => g.items), p = packGroups().flatMap(x => x[1]), st = packDoc(t).st;
-    const L = { 準備: [['todo', '待辦清單', '全員同步・' + (a.length ? `完成 ${a.filter(i => i.done).length} / ${a.length}` : '還沒有項目')], ['pack', '行李清單', `只有自己看得到・準備好 ${p.filter(i => st[i.name] === 'check').length} / ${p.filter(i => st[i.name] !== 'skip').length}`], ['wish', '想去清單', t.wish.length ? `一起投票決定・${t.wish.length} 個地方` : '想去的地方先丟進來，一起投票決定'], ['ticket', '票券夾', '機票、門票截圖，只存在這支手機']],
+    const L = { 準備: [['todo', '待辦清單', '全員同步・' + (a.length ? `完成 ${a.filter(i => i.done).length} / ${a.length}` : '還沒有項目')], ['pack', '行李清單', `只有自己看得到・準備好 ${p.filter(i => st[i.name] === 'check').length} / ${p.filter(i => st[i.name] !== 'skip').length}`], ['wish', '想去清單', t.wish.length ? `一起投票決定・${t.wish.length} 個地方` : '想去的地方先丟進來，一起投票決定'], ['ticket', '票券夾', '機票、門票截圖，只存在這支手機'], ['save', '離線存起來', '把地圖和照片先存進手機，沒網路也看得到']],
       旅途中: [['map', '旅程地圖', '每一站標在地圖上，還能播放整趟路線'], ['find', '搜尋', '行程、地點、帳目、待辦一次找'], ['phrases', '會話卡', '點一下放大給對方看'], ['sos', '緊急聯絡', '報警、救護、道路救援'], ['local', '當地資料', '必吃、活動、伴手禮、規定'], ...(t.cur === 'TWD' ? [] : [['conv', '匯率換算', `1 ${CUR[t.cur]?.[0] || t.cur} ＝ ${t.rate} 台幣`]])],
       紀錄: [['stamp', '集章冊', (p => p.all ? `每到一個景點蓋一個章・${p.got} / ${p.all}` : '每到一個景點蓋一個章')(ST.progress(t))], ['film', '旅行影片', '自動剪成有配樂的影片，傳給大家'], ['memoir', '回憶錄', '日記、照片、海報、存成 PDF'], ['game', '牌局計分', `${t.games.length} 場・共 ${sum(t.games, g => g.rounds.length)} 局`]], 設定: [['info', '旅程與成員', '名稱、日期、匯率、旅伴、邀請碼'], ['look', '外觀', '淺色或深色'], ['trips', '我的旅程', '切換、建立、加入旅程，登出'], ...(guest() ? [] : [['pw', '修改密碼', '換成只有自己知道的密碼']])] };
     return `<h1 style="margin-bottom:14px">更多</h1>${Object.entries(L).map(([h, l]) => `<section><h2>${h}</h2><div class="card pad">${l.map(([k, a, b]) => `<a class="li" style="text-decoration:none;min-height:60px" href="#${k}" ${k === 'pw' ? 'data-a="pw"' : ''}>${qi(k)}<div class="g" style="font-size:18px">${a}<small>${b}</small></div><span aria-hidden="true">›</span></a>`).join('')}</div></section>`).join('')}`;
+  },
+  save() {
+    const t = T(), pre = U.pre, nP = C.tripPhotos(t).length, nT = G2.tiles(G2.stops(t).map(s => s.p)).length;
+    const head = back('離線存起來') + `<section class="card pad"><p style="margin:0 0 8px">出發前先把整趟的<b>地圖和照片</b>存進這支手機。到了當地沒網路、或網路很慢的時候，一樣看得到。</p><p class="soft" style="margin:0">這趟大約有 ${nP} 張照片、${nT} 塊地圖。會用到一些網路流量，建議在 Wi-Fi 下進行。</p></section>`;
+    if (!nP && !nT) return head + '<div class="empty">目前沒有照片，行程也還沒標地點，還沒有東西需要先存。</div>';
+    if (pre?.on) return head + `<section class="card pad"><p id="preMsg" style="margin:0 0 10px">存好 ${pre.done} / ${pre.total}</p><div class="prog"><i id="preBar" style="width:${Math.round(pre.done / pre.total * 100)}%"></i></div><button class="btn sm" data-a="saveStop" style="margin-top:12px">停止</button></section>`;
+    if (pre?.saved != null) return head + `<section class="card pad" style="background:var(--green-l)"><h2 style="margin-top:0">存好了</h2><p style="margin:0 0 10px">照片 ${pre.photos} 張、地圖 ${pre.tiles} 塊已經存進手機，離線也看得到了${pre.miss ? `。有 ${pre.miss} 項這次沒抓到，連上網路後可以再存一次` : ''}。</p><button class="btn" data-a="saveGo">再存一次</button></section>`;
+    return head + `<button class="btn main wide" data-a="saveGo">開始存起來</button>`;
   },
   todo: () => back('待辦清單') + (T().todo.map(g => { const n = g.items.filter(i => i.done).length; return `<section class="card pad"><h2>${esc(g.title)}<span class="row" style="flex-wrap:nowrap;align-items:center"><span class="tag num">${n} / ${g.items.length}</span>${edit('todog', g.id, '修改分類')}</span></h2><div class="prog"><i style="width:${g.items.length ? n / g.items.length * 100 : 0}%"></i></div>${g.items.map(i => ck(i, 1)).join('')}${add('todo', '＋ 新增項目', `data-g="${esc(g.id)}" style="margin-top:10px"`)}</section>`; }).join('') || '<div class="empty" style="margin-bottom:14px"><p>還沒有待辦</p></div>') + (ro() ? '' : '<button class="btn wide" data-a="todog">＋ 新增一個分類</button>'),
   pack() {
@@ -752,7 +760,7 @@ const ART = /\/art\/[\w-]+\.svg$/, ownCover = c => (/^https?:/.test(c || '') || 
 const QI = { map: '<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" fill="#F2A497"/><circle cx="12" cy="9" r="2.5" fill="#fff"/>', stamp: '<path d="M9 13c0-3-2-4-2-6a5 5 0 0 1 10 0c0 2-2 3-2 6z" fill="#A9D2E6"/><path d="M4 13h16v4H4z" fill="#A9D2E6"/><path d="M5 21h14"/>', film: '<rect x="3" y="5" width="18" height="14" rx="3" fill="#F6D27A"/><path d="M10 9l5 3-5 3z" fill="#fff"/>', say: '<rect x="9" y="3" width="6" height="11" rx="3" fill="#B9DAA5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   todo: '<rect x="4" y="3" width="16" height="18" rx="3" fill="#FCEFC9"/><path d="M7.500 8.500l1.500 1.500 2.500-3M7.500 15.500l1.500 1.500 2.500-3M14 9h3M14 16h3"/>', pack: '<path d="M9 7V4h6v3"/><rect x="4" y="7" width="16" height="13" rx="3" fill="#F2A497"/><path d="M9 7v13M15 7v13"/>', wish: '<path d="M12 20C5 15 3 11 4 8c1-4 6-4 8 0 2-4 7-4 8 0 1 3-1 7-8 12z" fill="#F2A497"/>', ticket: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" fill="#F6D27A"/><path d="M14 7v10" stroke-dasharray="2 2.500"/>',
   find: '<circle cx="10.500" cy="10.500" r="6.500" fill="#A9D2E6"/><path d="M15.500 15.500L21 21"/>', phrases: '<path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 5v-5H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="#B9DAA5"/><path d="M8 8.500h8M8 12h5"/>', sos: '<path d="M5 18v-5a7 7 0 0 1 14 0v5z" fill="#F2A497"/><path d="M3 21h18v-3H3zM12 3V1.500M4 6L2.500 5M20 6l1.500-1"/>', local: '<path d="M4 11h16c0 5-3 8-8 8s-8-3-8-8z" fill="#F6D27A"/><path d="M8 21h8M9 8c-1-2 1-3 0-5M14 8c-1-2 1-3 0-5"/>', conv: '<circle cx="8.500" cy="8.500" r="5.500" fill="#F6D27A"/><circle cx="15.500" cy="15.500" r="5.500" fill="#B9DAA5"/><path d="M7 7l1.500 2L10 7M8.500 9v2.500"/>',
-  memoir: '<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2z" fill="#A9D2E6"/><path d="M12 6v14"/>', game: '<rect x="4" y="5" width="10" height="15" rx="2" fill="#fff" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="15" rx="2" fill="#F2A497" transform="rotate(10 15 12)"/><path d="M15 8l2.500 3.500L15 15l-2.500-3.500z" fill="#fff"/>', info: '<circle cx="8" cy="8" r="3.500" fill="#F6D27A"/><circle cx="16.500" cy="9" r="3" fill="#A9D2E6"/><path d="M2 20c0-9 12-9 12 0zM16 14c4 0 6 2 6 6h-5" />', look: '<circle cx="12" cy="12" r="8.500" fill="#fff"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="#F6D27A"/>', trips: '<path d="M3 11l18-7-6 17-4-7z" fill="#A9D2E6"/><path d="M11 14l10-10"/>', pw: '<rect x="5" y="10" width="14" height="11" rx="3" fill="#B9DAA5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>' };
+  memoir: '<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2z" fill="#A9D2E6"/><path d="M12 6v14"/>', game: '<rect x="4" y="5" width="10" height="15" rx="2" fill="#fff" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="15" rx="2" fill="#F2A497" transform="rotate(10 15 12)"/><path d="M15 8l2.500 3.500L15 15l-2.500-3.500z" fill="#fff"/>', info: '<circle cx="8" cy="8" r="3.500" fill="#F6D27A"/><circle cx="16.500" cy="9" r="3" fill="#A9D2E6"/><path d="M2 20c0-9 12-9 12 0zM16 14c4 0 6 2 6 6h-5" />', look: '<circle cx="12" cy="12" r="8.500" fill="#fff"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="#F6D27A"/>', trips: '<path d="M3 11l18-7-6 17-4-7z" fill="#A9D2E6"/><path d="M11 14l10-10"/>', pw: '<rect x="5" y="10" width="14" height="11" rx="3" fill="#B9DAA5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>', save: '<path d="M7 18a4 4 0 0 1-.5-7.97 5 5 0 0 1 9.6-1.2A3.75 3.75 0 0 1 17 18z" fill="#A9D2E6"/><path d="M12 11.5v5M9.5 14l2.5 2.5 2.5-2.5"/>' };
 const qi = k => `<svg class="qi" viewBox="0 0 24 24" aria-hidden="true">${QI[k]}</svg>`;
 // 空白頁的插圖：三個景物站一排
 const sights = (...l) => `<svg class="sights" viewBox="0 0 400 118" aria-hidden="true"><path d="M8 112H392" stroke="#3E3A39" stroke-width="3" stroke-linecap="round"/>${l.map((k, i) => `<g transform="translate(${72 + i * 128} 111) scale(.9)">${sightArt(k)}</g>`).join('')}</svg>`;
@@ -817,6 +825,22 @@ Object.assign(A, {
       if (U.film !== f || !blob) return; if (!blob.size) throw new Error('空的影片'); f.on = false; f.ctx?.close().catch(() => {}); f.blob = blob; f.file = new File([blob], cleanName(t.name) + (k === 'soon' ? ' 預告片' : ' 回憶影片') + (/mp4/.test(blob.type) ? '.mp4' : '.webm'), { type: blob.type }); f.url = URL.createObjectURL(blob); f.share = !!navigator.canShare?.({ files: [f.file] }); render(); toast('影片做好了');
     } catch (e) { console.warn('影片', e); if (U.film === f) { stopFilm(); render(); toast('影片沒有做成功，請再試一次'); } }
   }
+});
+
+/* ── 出發前離線預載：把照片和地圖圖磚先抓進快取 ── */
+const stash = cache => async url => { try { const c = await caches.open(cache); if (await c.match(url)) return false; const r = await fetch(url, { mode: 'cors', credentials: 'omit' }); if (!r.ok) return false; await c.put(url, r.clone()); return true; } catch { return false; } };
+Object.assign(A, {
+  async saveGo() {
+    if (!navigator.onLine) return toast('存起來需要先連上網路');
+    const t = T(), photos = C.tripPhotos(t), tiles = G2.tiles(G2.stops(t).map(s => s.p)).map(({ z, x, y }) => EXT.tile.replace('{z}', z).replace('{x}', x).replace('{y}', y)), all = [...photos, ...tiles];
+    if (!all.length) return toast('目前沒有東西需要先存');
+    const pre = U.pre = { on: true, total: all.length, done: 0, stop: new AbortController() }; render(); scrollTo(0, 0);
+    const toPhoto = stash('trip-v2-photo'), toTile = stash('trip-v2-tile'), isTile = new Set(tiles);
+    const saved = await preload(all, { signal: pre.stop.signal, save: u => (isTile.has(u) ? toTile : toPhoto)(u),
+      onProgress: d => { if (U.pre !== pre) return; pre.done = d; const b = $('#preBar'), m = $('#preMsg'); if (b) b.style.width = Math.round(d / pre.total * 100) + '%'; if (m) m.textContent = `存好 ${d} / ${pre.total}`; } });
+    if (U.pre !== pre) return; Object.assign(pre, { on: false, saved, photos: photos.length, tiles: tiles.length, miss: all.length - saved }); render();
+  },
+  saveStop() { U.pre?.stop.abort(); U.pre = null; render(); toast('已停止，剛才存好的仍然留著'); }
 });
 
 /* ── 旅程地圖 ── */

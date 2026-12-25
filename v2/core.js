@@ -68,6 +68,12 @@ export function plan(n) {
   return out;
 }
 export const loc = (e, T) => e.cur === T.cur ? e.amt : e.twd / (T.rate || 1);   // 換成當地貨幣
+// 整趟所有雲端照片網址（給出發前離線預載）：封面、頭像、花費（含收據）、集章、日記、牌局，去重。
+// 只收存在雲端儲存的照片；內建插畫（art/*.svg）已經在程式快取裡，不必再抓。
+export const tripPhotos = T => [...new Set([
+  ...(T.covers || []), ...(T.members || []).map(m => m.a), ...(T.exps || []).map(e => e.photo),
+  ...(T.stamp || []).map(s => s.ph), ...(T.diary || []).flatMap(d => d.ph || []), ...(T.games || []).flatMap(g => (g.players || []).map(p => p.a)),
+].filter(u => typeof u === 'string' && u.includes('/storage/v1/object/public/')))];
 export const byOrder = (a, b) => (a.ord ?? Infinity) === (b.ord ?? Infinity) ? (b.at || '9').localeCompare(a.at || '9') || b.id.localeCompare(a.id) : (a.ord ?? Infinity) - (b.ord ?? Infinity);
 
 /* ── 收據 ── */
