@@ -94,6 +94,30 @@ export function eve(T, date, min, up) {
 }
 export const snowDrive = (w, drive) => drive && w?.s >= 5 ? `會下大約 ${Math.round(w.s)} 公分的雪，開車多留一點時間` : '';   // 五公分以上路面就會明顯變慢；去年的資料沒有 s，不會誤報
 
+/* ── 當地現況：直播網址、測站實測、開車提醒 ── */
+// YouTube 的影片（v）和頻道（c）可以在 App 裡播；其他攝影機只能開連結（url）。看不懂的回 null
+export function camOf(text) {
+  let u; const s = text.trim(); try { u = new URL(/^[\w-]+(\.[\w-]+)+\//.test(s) ? 'https://' + s : s); } catch { return null; } if (u.protocol !== 'https:') return null;
+  const h = u.hostname.replace(/^(www|m)\./, ''), p = u.pathname.split('/'); if (!['youtube.com', 'youtu.be', 'youtube-nocookie.com'].includes(h)) return { url: u.href };
+  const v = h === 'youtu.be' ? p[1] : u.searchParams.get('v') || (['live', 'embed', 'shorts'].includes(p[1]) ? p[2] : ''); if (/^[\w-]{11}$/.test(v || '')) return { v };
+  return p[1] === 'channel' && /^UC[\w-]{22}$/.test(p[2] || '') ? { c: p[2] } : null;
+}
+const WIND = ['北', '北北東', '東北', '東北東', '東', '東南東', '東南', '南南東', '南', '南南西', '西南', '西南西', '西', '西北西', '西北', '北北西'];
+export const windDir = d => d == null ? '' : WIND[Math.round(d / 22.5) % 16];
+export const obsSites = t => Object.entries(t).filter(([, v]) => v.elems?.[0] === '1').map(([id, v]) => [id, v.lat[0] + v.lat[1] / 60, v.lon[0] + v.lon[1] / 60, v.kjName]);   // 第一碼是 1 才有量氣溫
+export function obsOf(j) {   // 測站最新一筆；每項是 [數值, 品質]，品質 0 才能用
+  const ks = Object.keys(j || {}).sort(), k = ks.at(-1), r = k && j[k], ok = (x, n) => x[n]?.[1] === 0 && x[n][0] != null, g = n => ok(r, n) ? r[n][0] : undefined, last = n => { const h = ks.findLast(x => ok(j[x], n)); return h && j[h][n][0]; }; if (!r || g('temp') == null) return null;
+  const d = g('windDirection'), o = { at: k.slice(8, 10) + ':' + k.slice(10, 12), t: g('temp'), hum: g('humidity'), wind: g('wind'), dir: d ? windDir(d * 22.5) : undefined, vis: g('visibility'), snow: last('snow'), snow24: last('snow24h') /* 積雪整點才量 */ }; return Object.fromEntries(Object.entries(o).filter(x => x[1] !== undefined));
+}
+// 接下來 12 小時要注意的事。標準：能見度 1 公里以下算霧、200 公尺以下幾乎看不到路；陣風每秒 15 公尺以上走路和開車都會受影響；雪量和 snowDrive 一致
+export function wxWarn(now, hours) {
+  const h = hours.slice(0, 12), out = [], top = (f, s) => h.filter(x => x[f] != null).reduce((b, x) => !b || (x[f] - b[f]) * s > 0 ? x : b, null), v0 = top('vis', -1), v = now.vis != null && !(v0?.vis < now.vis) ? { vis: now.vis, h: '現在' } : v0, at = v?.h === '現在' ? '現在' : `${v?.h} 左右`, g = top('gust', 1), s = Math.round(h.reduce((a, x) => a + (x.s || 0), 0)), n = x => String(Math.round(x)).replace('-', '−');
+  if (v?.vis < 200) out.push(`${at}能見度不到 200 公尺，看不清楚路就先停到安全的地方`); else if (v?.vis < 1000) out.push(`${at}能見度${at === '現在' ? '很差' : '最差'}，約 ${Math.round(v.vis / 100) * 100} 公尺，開車要開燈、放慢`);
+  if (g?.gust >= 15) out.push(`${g.h} 左右陣風最強，每秒 ${n(g.gust)} 公尺，開車門要抓好，海邊和橋上開慢一點`);
+  if (s >= 5) out.push(`接下來 12 小時會下大約 ${s} 公分的雪，開車多留一點時間`); if (now.feel <= -15) out.push(`體感 ${n(now.feel)} 度，手套、帽子、口罩都要戴`); return out;
+}
+export function areasOf(T) { const a = [...new Set([...T.days, ...T.cam].map(x => x.area).filter(Boolean))]; return !a.length || T.cam.some(c => !c.area) || T.wx?.some(w => !w.area) ? [...a, ''] : a; }
+
 /* ── 想去清單的投票：v 是 ok（都可以）或 no（不想去），沒寫就是想去（舊的票都是這樣）；say 是投票的人寫的意見 ── */
 export const tally = T => T.wish.map(w => {
   const r = { w, yes: [], ok: [], no: [], wait: [], says: [] }, by = new Map(T.vote.filter(v => v.w === w.id).map(v => [v.by, v])); for (const m of T.members) { const b = by.get(m.id), v = b?.v || 'yes', txt = b?.say?.trim(); r[b ? v : 'wait'].push(m.id); if (txt) r.says.push({ by: m.id, v, txt }); }

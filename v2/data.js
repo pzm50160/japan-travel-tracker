@@ -108,6 +108,8 @@ export const PACK_WATER = [
   { emoji:'🤿', name:'浮潛裝備（視行程）', cat:'玩水裝備' },
 ];
 // 幣別對應的國家代碼（國際標準），查地點時縮小範圍用；歐元跨很多國家，所以不列
+// 找當地直播時搭配的字，用當地語言才找得到
+export const LIVE = { JPY: 'ライブカメラ', KRW: '실시간 카메라', TWD: '即時影像', CNY: '实时监控', HKD: '即時影像' };
 export const COUNTRY = { JPY: 'jp', KRW: 'kr', THB: 'th', CNY: 'cn', HKD: 'hk', SGD: 'sg', USD: 'us', GBP: 'gb', AUD: 'au', TWD: 'tw' };
 // 說一句話記帳：看到哪些字就猜哪個分類。由上往下找，先符合的先用
 export const SAY_CATS = [

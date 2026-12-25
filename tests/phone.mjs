@@ -2,7 +2,8 @@
 import fs from 'fs'; import path from 'path'; import puppeteer from 'puppeteer-core'; import { addDay, local } from '../v2/core.js';
 export const wait = ms => new Promise(r => setTimeout(r, ms)), errs = [], SHOT = process.env.SHOT;
 const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(f => f && fs.existsSync(f));
-export const launch = () => puppeteer.launch({ executablePath: exe, headless: true, args: ['--lang=zh-TW', '--no-first-run'] });
+// 測試只連本機：好幾組一起跑時，每個 Chrome 都往外連線，會把整台電腦的新連線塞住一兩分鐘
+export const launch = () => puppeteer.launch({ executablePath: exe, headless: true, args: ['--lang=zh-TW', '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] });
 export class P {   // 一個使用者的手機
   static async open(name, B, url) { const o = new P(); o.name = name; o.url = url; o.ctx = await B.createBrowserContext(); await o.tab(); return o; }
   async tab() {
@@ -31,7 +32,7 @@ export class P {   // 一個使用者的手機
   async login(e) { await this.see('登入'); await this.p.type('#a-email', e); await this.p.type('#a-pw', 'test1234'); await this.sel('#authForm .main'); await this.see('我的旅程'); }
 }
 // 常用的整套操作
-export const PAGES = ['today', 'plan', 'money', 'more', 'todo', 'pack', 'phrases', 'sos', 'local', 'game', 'info', 'trips', 'find', 'wish', 'conv', 'ticket', 'memoir', 'look'];
+export const PAGES = ['today', 'plan', 'money', 'more', 'todo', 'pack', 'phrases', 'sos', 'local', 'game', 'info', 'trips', 'find', 'wish', 'conv', 'ticket', 'memoir', 'look', 'now'];
 export const over = p => p.p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, (d => d ? d.scrollWidth - d.clientWidth : 0)(document.querySelector('dialog[open]'))));
 export const trip = async (p, name, cur, o = {}) => { await p.go('trips'); await p.tap('建立新旅程'); await p.fill('name', name); await p.fill('start', o.s || local(new Date())); await p.fill('end', o.e || addDay(local(new Date()), 2)); await p.fill('me', o.me || '阿明'); if (cur) await p.tap(cur, '[data-k=cur]'); await p.ok('旅程已建立'); await p.synced(); };
 export const rec = async (p, amt, name, more) => { await p.tap('記帳', 'nav button'); await p.fill('amt', amt); await p.fill('name', name); await more?.(); await p.ok('已儲存'); };

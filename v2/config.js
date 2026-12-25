@@ -3,4 +3,4 @@ export const URL_ = 'https://lkojnzprqqdmqhzzlqtb.supabase.co';
 export const KEY = 'sb_publishable_nxikV7UaOTeemwN5T4TXRQ_rFx73PMc';
 // 免費、不需要金鑰的外部服務：匯率、地點查詢、天氣預報、過去天氣、地圖圖磚。要換服務只改這裡。
 // gap：連續查地點時，每次至少隔多少毫秒（服務規定每秒最多一次）
-export const EXT = { fx: 'https://open.er-api.com/v6/latest/', geo: 'https://nominatim.openstreetmap.org/search', wx: 'https://api.open-meteo.com/v1/forecast', past: 'https://archive-api.open-meteo.com/v1/archive', jma: 'https://www.jma.go.jp/bosai/amedas/', tile: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', gap: 1100 };
+export const EXT = { fx: 'https://open.er-api.com/v6/latest/', geo: 'https://nominatim.openstreetmap.org/search', wx: 'https://api.open-meteo.com/v1/forecast', past: 'https://archive-api.open-meteo.com/v1/archive', jma: 'https://www.jma.go.jp/bosai/amedas/', tile: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', yt: 'https://www.youtube-nocookie.com/embed/', cam: 'https://i.ytimg.com/vi/', gap: 1100 };
