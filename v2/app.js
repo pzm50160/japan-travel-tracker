@@ -247,7 +247,7 @@ const V = {
     const st = t => { const d = today(), a = t.start_date, b = t.end_date; if (t.archived) return ['已封存', 'sky-l']; if (!a || !b) return null; const n = diffDay(d, a); return d > b ? ['已結束', 'sky-l'] : n <= 0 ? [`旅行中・第 ${1 - n} 天`, 'coral'] : [n === 1 ? '明天出發' : `還有 ${n} 天`, 'yellow']; };
     const row = ({ trip: t }) => `<button class="card tr${t.id === sync.id ? ' on' : ''}" data-a="pick" data-id="${esc(t.id)}">${(x => x ? `<span class="tag" style="background:var(--${x[1]})">${x[0]}</span>` : '')(st(t))}<span style="font-size:20px">${esc(t.name)}</span><br><span class="soft num">${t.start_date && t.end_date ? range(t.start_date, t.end_date) : ''}</span></button>`;
     return `<h1 style="margin-bottom:14px">我的旅程</h1>${list.length > 5 ? `<input type="search" id="tq" placeholder="搜尋旅程" aria-label="搜尋旅程" value="${esc(U.tq)}"><div style="height:14px"></div>` : ''}<div id="tl">${a.map(row).join('') || (listState === 'load' ? '<p class="soft">載入中</p>' : listState === 'net' && !list.length ? '<div class="empty"><p>現在連不上網路</p><button class="btn" data-a="reload">再試一次</button></div>' : `<div class="empty" style="margin-bottom:14px">${q ? '找不到符合的旅程' : '還沒有旅程'}</div>`)}${z.length ? fold('arch', `已封存（${z.length}）`, 'sky-l', `<div>${z.map(row).join('')}</div>`, !!q) : ''}</div>
-      <section style="display:grid;gap:10px;margin-top:18px">${guest() ? '' : '<button class="btn main" data-a="newTrip">＋ 建立新旅程</button>'}${U.inv && !list.length ? '<button class="btn main" data-a="reJoin">加入旅伴的旅程</button>' : ''}<button class="btn ${guest() && !(U.inv && !list.length) ? 'main' : ''}" data-a="join">用邀請碼加入</button></section>
+      <section style="display:grid;gap:10px;margin-top:18px">${guest() ? '' : '<button class="btn main" data-a="newTrip">＋ 建立新旅程</button>'}${U.inv ? '<button class="btn main" data-a="reJoin">加入旅伴的旅程</button>' : ''}<button class="btn ${guest() && !U.inv ? 'main' : ''}" data-a="join">用邀請碼加入</button></section>
       <section class="card pad">${guest() ? '<p>免註冊模式</p><p class="soft">這個身分只存在這支手機，清除瀏覽器資料就找不回來。設定信箱和密碼可以保留，旅程不會不見。</p><div class="row" style="margin-top:10px"><button class="btn y" data-a="upgrade">改成正式帳號</button><button class="btn" data-a="logout">登出</button></div>' : `<p class="soft">目前登入</p><p style="overflow-wrap:anywhere">${esc(user.email)}</p><div class="row" style="margin-top:10px"><button class="btn" data-a="pw">修改密碼</button><button class="btn" data-a="logout">登出</button></div>`}</section>`;
   }
 };
@@ -271,20 +271,27 @@ const grab = () => { const c = /^[\w-]{3,20}$/.exec(new URLSearchParams(location
 async function direct() {
   U.going = true; render(1); const { error } = await sb.auth.signInAnonymously().catch(error => ({ error })); if (error) { U.going = false; render(1); authMsg(authZh(error.message)); }
 }
+// 邀請要等加入或婉拒了才清掉；處理完之前整頁都是邀請，不讓人停在上一趟旅程。U.going：true 查詢中、{ trip } 等他決定、{ net } 連不上
 async function invited() {
-  const code = ls('invite'); if (!code || !user) return; ls('invite', null);
+  const code = ls('invite'); if (!code || !user) return; U.inv = code; U.going = true; render(1);
   try {
-    const [t, l] = await Promise.all([api.preview(code), api.list()]); U.going = false; render(1); if (!t) return toast('這個邀請碼已經失效，請旅伴重新傳一次');
-    if (l.some(x => x.trip.id === t.id)) { if (sync.id !== t.id) await openTrip(t.id); location.hash = 'today'; render(1); return toast('你已經在這趟旅程裡'); }
-    U.inv = code; render(); sheet('join', { code, fresh: guest() && !l.length, ...picked(t) });
-  } catch { U.going = false; render(1); ls('invite', code); toast('現在連不上網路，連上後會再問你要不要加入'); }
+    const [t, l] = await Promise.all([api.preview(code), api.list()]); if (!U.going || !user) return;   // 等不及先回去了
+    if (!t) { ls('invite', null); U.inv = null; await backHome(); return toast('這個邀請碼已經失效，請旅伴重新傳一次'); }
+    if (l.some(x => x.trip.id === t.id)) { ls('invite', null); U.inv = null; if (sync.id !== t.id) await openTrip(t.id); U.going = false; location.hash = 'today'; render(1); return toast('你已經在這趟旅程裡'); }
+    U.going = { trip: t }; render(1); sheet('join', { code, fresh: guest() && !l.length, ...picked(t) });
+  } catch { if (U.going) { U.going = { net: true }; render(1); } }
 }
+const openLast = async () => { const cur = await store.get('cur') || ls('jpTripId'); if (cur) await openTrip(cur).catch(() => {}); };
+async function backHome() { if (!sync.id) await openLast(); U.going = false; render(1); }
 const picked = t => ({ trip: t, pick: t.members.length ? '' : 'new', name: '', emoji: EMOJIS[0] });
 
 /* ── 登入畫面 ── */
 function authView() {
   const m = U.auth, f = (l, k, t, x) => `<label class="f"><span>${l}</span><input id="a-${k}" type="${t}" ${x}></label>`;
-  const inv = ls('invite'), hero = `<div class="hero card" style="margin-bottom:20px"><button type="button" class="live" data-a="honk" aria-label="風景，點一下打招呼">${SC.draw({ ...SC.sceneOf({ when: new Date(), tz: -new Date().getTimezoneOffset() }), ride: 'plane' })}</button><div class="pad"><h1>旅遊記帳</h1><p>行程、記帳、分攤都在這裡</p></div></div>`; if (U.going) return hero + '<section class="card pad" style="background:var(--coral-l)" role="status"><h2>正在打開旅伴的旅程…</h2></section>';
+  const inv = ls('invite'), hero = `<div class="hero card" style="margin-bottom:20px"><button type="button" class="live" data-a="honk" aria-label="風景，點一下打招呼">${SC.draw({ ...SC.sceneOf({ when: new Date(), tz: -new Date().getTimezoneOffset() }), ride: 'plane' })}</button><div class="pad"><h1>旅遊記帳</h1><p>行程、記帳、分攤都在這裡</p></div></div>`; if (U.going) {
+    const { trip: g, net } = U.going, btn = (a, t, c = '') => `<button type="button" class="btn wide ${c}" style="margin-top:12px" data-a="${a}">${t}</button>`;
+    return hero + `<section class="card pad" style="background:var(--coral-l)" role="status">${g ? `<p>旅伴邀請你加入</p><h2 style="margin:4px 0">${esc(g.name)}</h2><p class="soft num">${g.start_date && g.end_date ? range(g.start_date, g.end_date) : ''}</p>${btn('reJoin', '加入旅伴的旅程', 'main')}${btn('invBack', '先不加入')}` : net ? `<h2>現在連不上網路</h2><p>還沒辦法打開旅伴的旅程，邀請會先留著。</p>${btn('reJoin', '再試一次', 'main')}${btn('invBack', '先回我的旅程')}` : `<h2>正在打開旅伴的旅程…</h2>${user ? btn('invBack', '先回我的旅程') : ''}`}</section>`;
+  }
   return hero + `${inv ? `<section class="card pad" style="background:var(--coral-l)"><h2>旅伴邀請你一起旅行</h2><button type="button" class="btn main wide" style="margin:12px 0 8px" data-a="guest">免註冊，直接加入</button><p class="soft">已經有帳號的話，在下面登入就會自動加入</p></section>` : ''}<form id="authForm" novalidate><h2>${{ in: '登入', up: '註冊新帳號', forgot: '忘記密碼' }[m]}</h2>${f('信箱', 'email', 'email', 'autocomplete="email" inputmode="email"')}${m === 'forgot' ? '' : f(m === 'up' ? '密碼（至少 6 個字）' : '密碼', 'pw', 'password', `autocomplete="${m === 'up' ? 'new' : 'current'}-password"`)}<div id="authMsg"></div><button class="btn main wide">${{ in: '登入', up: '註冊', forgot: '寄送重設密碼信' }[m]}</button></form>
     <div class="row" style="justify-content:center;margin:14px 0 24px">${[['in', '登入'], ['up', '註冊'], ['forgot', '忘記密碼']].filter(x => x[0] !== m).map(([k, v]) => `<button class="btn sm" data-a="authMode" data-v="${k}">${v}</button>`).join('')}</div>${m === 'in' && !inv ? '<div class="empty"><p>只是要加入朋友的旅程？</p><button class="btn y" data-a="guest">免註冊，用邀請碼加入</button></div>' : ''}`;
 }
@@ -303,10 +310,10 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches; let w
 function move(v) {
   const now = v && { v, day: U.day, seg: v === 'plan' ? U.plan : v === 'money' ? U.money : '' }, m = now ? X.motion(was, now) : ''; was = now; const c = $('#app').classList; c.remove('fwd', 'back', 'dfwd', 'dback', 'fade', 'drag'); if (m) c.add(m);
 }
-function rollNums() {   // 金額和上次看到的不一樣時，數字跑過去
+function rollNums() {   // 金額和上次看到的不一樣時，數字跑過去；跑到一半畫面重畫就接著跑
   for (const e of $('#app').querySelectorAll('[data-n]')) {
-    const k = sync.id + e.dataset.n, a = shown[k], b = e.textContent, t0 = performance.now(); shown[k] = b; if (a == null || a === b || calm()) continue;
-    const f = t => { if (!e.isConnected) return; const p = Math.min(1, Math.max(0, t - t0) / 600); e.textContent = X.tween(a, b, 1 - (1 - p) ** 3); if (p < 1) requestAnimationFrame(f); }; e.textContent = X.tween(a, b, 0); requestAnimationFrame(f);
+    const k = sync.id + e.dataset.n, b = e.textContent, o = shown[k], now = performance.now(), { a, t0 } = shown[k] = !o ? { b } : o.b === b ? o : { a: o.b, b, t0: now }; if (a == null || now - t0 > 600 || calm()) continue;
+    const f = t => { if (!e.isConnected) return; const p = Math.min(1, Math.max(0, t - t0) / 600); e.textContent = X.tween(a, b, 1 - (1 - p) ** 3); if (p < 1) requestAnimationFrame(f); }; f(now);
   }
 }
 function render(top) {
@@ -502,7 +509,7 @@ const SV = {
     if (!d.trip) { const code = d.code.trim().toUpperCase(); if (!code) return fail('請輸入邀請碼'); const t = await api.preview(code); if (!t) return fail('找不到這個邀請碼'); Object.assign(d, { code, ...picked(t) }); sheet(); return false; }
     if (!d.pick) return fail('請選你是哪一位'); const isNew = d.pick === 'new'; if (isNew && !d.name.trim()) return fail('請填你的名字'); const id = isNew ? uid('mb') : d.pick;
     await api.join(d.code, id); const p = isNew && d.blob ? await keepPhoto(d.blob, 'avatars') : null; if (isNew) await api.addMember(d.trip.id, { id, name: d.name.trim(), emoji: d.emoji, avatar_url: p ? p.url : null });
-    await openTrip(d.trip.id); p?.send(); loadList(); location.hash = 'today'; toast('已加入 ' + d.trip.name); return true;
+    ls('invite', null); U.inv = null; await openTrip(d.trip.id); U.going = false; p?.send(); loadList(); location.hash = 'today'; toast('已加入 ' + d.trip.name); return true;
   },
   async mem(d) { if (!d.n.trim()) return fail('請填名字'); let p = null; if (d.blob) p = await keepPhoto(d.blob, 'avatars'); const ok = await act(t => { const x = { id: d.id || uid('mb'), n: d.n.trim(), e: d.e, a: p ? p.url : d.a }; upsert(t.members, x); }, '已儲存'); if (ok && p) p.send(); return ok; },
   async crop(d) { const c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage($('#cv'), 0, 0, 320, 320); d.back[1].blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); d.back[1].adj = d; sheet(...d.back); return false; },
@@ -568,7 +575,7 @@ const A = {
   newTrip() { if (!navigator.onLine) return toast('建立旅程需要網路'); const s = addDay(today(), 30); sheet('newTrip', { from: '', name: '', start: s, end: addDay(s, 4), cur: 'JPY', rate: CUR.JPY[2], main: 'TWD', budget: '', me: has() ? M(me()).n : '', emoji: has() && EMOJIS.includes(M(me()).e) ? M(me()).e : EMOJIS[0] }); }, join: () => navigator.onLine ? sheet('join', { code: '' }) : toast('加入旅程需要網路'),
   authMode(b) { U.auth = b.v; render(); }, async guest() { const { error } = await sb.auth.signInAnonymously(); if (error) authMsg(authZh(error.message)); else if (!ls('invite')) setTimeout(() => sheet('join', { code: '' }), 400); },
   zoomBy: b => setZoom(U.d.z * 1.12 ** +b.n), zoomTo(b) { U.d.x = U.d.y = 0; setZoom(+b.n); }, reCrop() { const d = U.d; sheet('crop', { ...d.adj, back: [U.sheet, d] }); drawCrop(); },
-  reJoin() { ls('invite', U.inv); invited(); }, async haveAcct() { ls('invite', U.d.code); unwatch?.(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); },
+  reJoin() { ls('invite', U.inv); invited(); }, invBack() { if (U.going.trip) ls('invite', null); return backHome(); }, async haveAcct() { ls('invite', U.d.code); unwatch?.(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); },
   pw: () => navigator.onLine ? sheet('pw', { old: '', pw: '', pw2: '' }) : toast('修改密碼需要網路'),
   upgrade: () => sheet('one', { title: '改成正式帳號', html: '<label class="f"><span>信箱</span><input data-f="mail" type="email" autocomplete="email"></label>', mail: '', label: '密碼（至少 6 個字）', v: '', type: 'password', x: 'autocomplete="new-password"', btn: '設定', async fn(v) { if (!U.d.mail.trim() || v.length < 6) return fail('請填信箱，密碼至少 6 個字'); const { data, error } = await sb.auth.updateUser({ email: U.d.mail.trim(), password: v }); if (error) return fail(authZh(error.message)); if (data.user.new_email) { toast('已寄出確認信，點了信裡的連結就完成'); return true; }
     await sb.auth.refreshSession().catch(() => {}); user = data.user; render(); toast('已改成正式帳號，以後用這組信箱和密碼登入'); return true; } }),
@@ -819,7 +826,7 @@ const qi = k => `<svg class="qi" viewBox="0 0 24 24" aria-hidden="true">${QI[k]}
 const sights = (...l) => `<svg class="sights" viewBox="0 0 400 118" aria-hidden="true"><path d="M8 112H392" stroke="#3E3A39" stroke-width="3" stroke-linecap="round"/>${l.map((k, i) => `<g transform="translate(${72 + i * 128} 111) scale(.9)">${sightArt(k)}</g>`).join('')}</svg>`;
 const quick = () => { const s = (k, t) => qi(k) + t; return `<div class="quick" role="navigation" aria-label="捷徑"><a href="#map">${s('map', '旅程地圖')}</a><a href="#stamp">${s('stamp', '集章冊')}</a><a href="#film">${s('film', '旅行影片')}</a>${ro() ? '' : `<button data-a="say">${s('say', '用說的記帳')}</button>`}</div>`; };
 function sceneNow(day) {   // day：行程頁看的那一天；不給就是現在
-  const t = T(), d = today(), date = day || C.nearDay(t, d), live = date === d, i = t.days.findIndex(x => x.date === date), w = wxFor(t.days[i]?.area || '') || t.wx[0], c = w && WX[wxKey(w)], f = c?.d?.[date], p = G2.stops(t, i)[0]?.p || (w ? [w.lat, w.lon] : G2.stops(t)[0]?.p) || [];
+  const t = T(), d = today(), date = day || C.nearDay(t, d), live = date === d, i = t.days.findIndex(x => x.date === date), ar = t.days[i]?.area || '', w = wxFor(ar) || (ar ? null : t.wx[0]), c = w && WX[wxKey(w)], f = c?.d?.[date], p = G2.stops(t, i)[0]?.p || (w ? [w.lat, w.lon] : G2.stops(t)[0]?.p) || [];
   const at = new Date(Math.floor(Date.now() / 6e5) * 6e5 + diffDay(d, date) * 864e5), tz = -at.getTimezoneOffset(), when = day && !live ? new Date(Date.parse(date + 'T12:00Z') - (p[1] ?? tz / 4) * 24e4) : at;   // 看別天就畫中午
   const go = SC.dayScene(t, date, day ? undefined : live ? nowMin() : undefined); if (!day && !live && d < t.start && t.flights.length) go.ride = 'plane'; return { ...SC.sceneOf({ when, lat: p[0], lon: p[1], tz, code: live && fresh(c) ? c.cur : f?.c, lo: f?.lo }), ...go };
 }
@@ -1002,7 +1009,7 @@ async function openTrip(id) {
 }
 let st; const soon = () => { clearTimeout(st); st = setTimeout(() => sync?.sync(), 400); };
 const awake = () => { if (document.visibilityState === 'visible' && user && sync) { sync.sync(); loadWx(); } };
-addEventListener('online', () => { lastHtml = ''; awake(); invited(); }); addEventListener('offline', () => { if (sync) { sync.online = false; render(); } }); document.addEventListener('visibilitychange', awake); setInterval(awake, 15000);
+addEventListener('online', () => { lastHtml = ''; awake(); if (!dlg.open && !U.going?.trip) invited(); }); addEventListener('offline', () => { if (sync) { sync.online = false; render(); } }); document.addEventListener('visibilitychange', awake); setInterval(awake, 15000);
 let starting = null;
 async function enter(u) {
   if (user?.id === u.id && sync) { user = u; return; } if (starting === u.id) return; starting = u.id; store = makeStore(u.id);
@@ -1010,9 +1017,9 @@ async function enter(u) {
   api = makeApi(store, u); sync = new Sync({ api, store, onChange: () => render(), lock: navigator.locks ? f => navigator.locks.request('sync-' + u.id, f) : null }); sync.onNews = a => { if (tip.hidden && document.visibilityState === 'visible') toast(a.length === 1 ? `${T().members.find(m => m.id === a[0].created_by)?.n || '旅伴'}記了「${a[0].name}」` : `旅伴新增了 ${a.length} 筆花費`); }; await sync.init(); user = u; list = [];
   for (const k of await store.keys()) if (k.startsWith('p:')) { const b = await store.get(k); if (b) LOCAL.set(photoUrl(k.slice(2)), URL.createObjectURL(b)); }
   upack = await store.get('upack') || {}; if (!sync.queue.some(o => o.t === 'upack')) api.userPack().then(d => { if (d) { upack = d; store.put('upack', d); render(); } }).catch(() => {});
-  const cur = await store.get('cur') || ls('jpTripId'); render(1); if (cur) await openTrip(cur).catch(() => {}); loadList(); starting = null; navigator.storage?.persist?.(); invited();
+  if (ls('invite')) U.going = true; render(1); if (!U.going) await openLast(); loadList(); starting = null; navigator.storage?.persist?.(); invited();
 }
-function leaveApp() { unwatch?.(); user = sync = store = api = null; list = []; starting = null; lastHtml = ''; close(); render(1); }
+function leaveApp() { unwatch?.(); user = sync = store = api = null; list = []; starting = null; lastHtml = ''; U.going = false; close(); render(1); }
 sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {   // 不能在這個回呼裡直接再呼叫登入相關功能，會卡住
   if (ev === 'SIGNED_OUT') leaveApp(); else if (s?.user) enter(s.user);
   if (ev === 'PASSWORD_RECOVERY') sheet('one', { title: '設定新密碼', label: '新密碼（至少 6 個字）', v: '', type: 'password', x: 'autocomplete="new-password"', btn: '儲存', async fn(v) { if (v.length < 6) return fail('密碼至少 6 個字'); const { error } = await sb.auth.updateUser({ password: v }); if (error) return fail(authZh(error.message)); toast('密碼已更新'); return true; } });
