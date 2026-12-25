@@ -13,11 +13,12 @@ function sunAt(date, lat, lon) {
 export const sun = (d, lat, lon) => sunAt(d, lat, lon).alt;
 export function moon(d) { const n = days(d), m = R * (134.963 + 13.064993 * n), s = R * (357.529 + .98560028 * n), D = 297.850 + 12.19074912 * n; return mod(D + 6.289 * Math.sin(m) - 2.1 * Math.sin(s) + 1.274 * Math.sin(2 * D * R - m) + .658 * Math.sin(2 * D * R), 360) / 360; }   // 0 新月、0.25 上弦、0.5 滿月
 const wxOf = c => c >= 95 && c <= 99 ? 'storm' : c >= 71 && c <= 77 || c === 85 || c === 86 ? 'snow' : c >= 51 && c <= 67 || c >= 80 && c <= 82 ? 'rain' : c === 45 || c === 48 ? 'fog' : c === 2 || c === 3 ? 'cloud' : 'clear';
+const heavy = c => c === 75 || c === 86 ? 3 : c === 73 ? 2 : 1;   // 雪有多大
 export function sceneOf({ when, lat, lon, tz = 0, code, lo }) {
   if (lat == null || lon == null) { lat = 30; lon = tz / 4; }
   const { alt, pm } = sunAt(when, lat, lon), wx = wxOf(code), m = lat < 0 ? (when.getUTCMonth() + 6) % 12 : when.getUTCMonth();   // 0 是一月；南半球季節相反
   const cold = lo != null ? lo <= 0 : (m === 11 || m < 2) && Math.abs(lat) >= 40, land = wx === 'snow' || cold ? 'snow' : m === 2 || m === 3 ? 'spring' : m === 9 || m === 10 ? 'autumn' : 'green';
-  return { time: alt < -8 ? 'night' : alt < 6 ? pm ? 'dusk' : 'dawn' : 'day', alt: Math.round(alt), pm, wx, land, moon: Math.round(moon(when) * 28) / 28, south: lat < 0 };
+  return { time: alt < -8 ? 'night' : alt < 6 ? pm ? 'dusk' : 'dawn' : 'day', alt: Math.round(alt), pm, wx, snow: wx === 'snow' ? heavy(code) : 0, land, moon: Math.round(moon(when) * 28) / 28, south: lat < 0 };
 }
 
 // 那一天要畫什麼：怎麼去、要去哪裡。給 min（現在幾點，分鐘）就看接下來的行程，不給就看一整天
@@ -69,10 +70,16 @@ function paint(s, who) {
   }
   lay.push({ g: RIDE[ride](who, night), s: 0, ride: true }); if (sea) add(tone(wave(244, '#5AA9CC')), 9); if (air) add(puffs(272, 2.2), 13);
   const drops = (n, f) => Array.from({ length: n }, () => f((r() * 700 - 20).toFixed(0), r(), (r() * 290).toFixed(0))).join('');
-  const fall = s.wx === 'snow' ? drops(32, (x, q, y) => `<circle class="flake" cx="${x}" cy="${y}" r="${(q * 3 + 1.8).toFixed(1)}" fill="#fff" stroke="${K}" stroke-width=".8" style="--y:${y}px;--s:${(9 - q * 5).toFixed(1)}s;--d:${-(r() * 9).toFixed(1)}s"/>`) : s.wx === 'rain' || s.wx === 'storm' ? drops(32, (x, q, y) => `<path class="drop" d="M${x} ${y}l-7 20" stroke="${night ? '#A9C6E8' : '#4F87A6'}" stroke-width="2.6" stroke-linecap="round" style="--y:${y}px;--s:${(1.1 - q * .4).toFixed(2)}s;--d:${-(r() * 2).toFixed(2)}s"/>`) : '';
+  const fall = s.wx === 'snow' ? drops([0, 28, 54, 100][s.snow || 2], (x, q, y) => `<circle class="flake" cx="${x}" cy="${y}" r="${(q * [0, 3, 4.5, 6.5][s.snow || 2] + [0, 2, 2.4, 3][s.snow || 2]).toFixed(1)}" fill="#fff" stroke="${K}" stroke-width=".8" style="--y:${y}px;--s:${((9 - q * 5) * [0, 1, .8, .55][s.snow || 2]).toFixed(1)}s;--d:${-(r() * 9).toFixed(1)}s"/>`) : s.wx === 'rain' || s.wx === 'storm' ? drops(32, (x, q, y) => `<path class="drop" d="M${x} ${y}l-7 20" stroke="${night ? '#A9C6E8' : '#4F87A6'}" stroke-width="2.6" stroke-linecap="round" style="--y:${y}px;--s:${(1.1 - q * .4).toFixed(2)}s;--d:${-(r() * 2).toFixed(2)}s"/>`) : '';
   const fog = s.wx === 'fog' ? '<g class="fog" fill="#fff" opacity=".62"><rect x="-60" y="120" width="520" height="34" rx="17"/><rect x="180" y="164" width="560" height="40" rx="20"/><rect x="-80" y="214" width="600" height="30" rx="15"/></g>' : '', bolt = s.wx === 'storm' ? `<path class="bolt" d="M470 36l-34 58h24l-18 50 54-68h-26l26-40z" fill="#F6D27A" ${L}/>` : '';
   const clouds = [[60, 40, .8], [330, 26, 1], [520, 74, .7], ...(dull ? [[180, 70, 1.2], [430, 44, 1.4]] : [])].map(c => cloud(...c, dull && !night && s.wx !== 'cloud' ? '#EDF1F3' : cf)).join('');
   return { top, sky: `<rect width="640" height="300" fill="${top}"/><path d="M0 130Q160 96 320 126T640 118V300H0z" fill="${low}"/>${stars}${orb}${bolt}`, lay: [{ g: clouds, s: s.wx === 'clear' ? 80 : 60 }, ...lay], over: fall + fog, open: `<svg xmlns="http://www.w3.org/2000/svg" class="scene" data-time="${s.time}" data-wx="${s.wx}" data-land="${s.land}" data-ride="${ride}" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="插圖：${TIME[s.time]}${WX[s.wx]}，大家${NAME[ride]}前進${spots.length ? '，要去' + spots.map(placeName).join('、') : ''}">`, sway: sea ? 'sail' : air ? 'glide' : ride === 'walk' ? '' : 'bump' };
+}
+// 點一下封面：喊一聲，再從車子底下噴出一圈小東西（下雪天是雪）
+const SAY = { car: '叭叭！', bus: '叭叭！', train: '噹噹！', ship: '嗚——！', plane: '咻——！', walk: '走囉！' }, MORE = ['出發囉！', '衝啊！', '好好玩！'];
+export function cheer(ride, n = 0, snowy) {
+  const w = n % 2 ? MORE[(n >> 1) % MORE.length] : SAY[ride] || SAY.car, W = [...w].length * 34 + 44, x = 128, bits = Array.from({ length: 18 }, (_, i) => { const a = Math.PI * (1 + (i + .5) / 18), d = 110 + i * 37 % 90; return `<circle class="bit" cx="${i % 2 ? 388 : 258}" cy="240" r="${6 + i * 5 % 8}" fill="${snowy ? '#fff' : ['#F2A497', '#F6D27A', '#B9DAA5', '#A9D2E6'][i % 4]}" stroke="${K}" stroke-width="2" style="--x:${(Math.cos(a) * d * 1.3).toFixed(0)}px;--y:${(Math.sin(a) * d).toFixed(0)}px"/>`; }).join('');
+  return `<g class="cheer">${bits}<g class="yell"><path d="M${x + 16} 88l44 34-8-40z" fill="#fff" ${L}/><rect x="${x - W / 2}" y="24" width="${W}" height="66" rx="30" fill="#fff" ${L}/><path d="M${x + 19} 87h31" stroke="#fff" stroke-width="5"/><text x="${x}" y="70" font-size="34" text-anchor="middle" fill="${K}">${w}</text></g></g>`;
 }
 export function draw(s, who = []) { const p = paint(s, who); return p.open + p.sky + p.lay.map(l => l.ride ? `<g class="ride"><g class="${p.sway}">${l.g}</g></g>` : !l.g ? '' : l.s ? roll(l.s, l.g) : l.g).join('') + p.over + '</svg>'; }
 // 給影片用：一層一張圖，s 是捲過一個畫面寬要幾秒；左右各多畫一份，超出邊界的部分接得起來

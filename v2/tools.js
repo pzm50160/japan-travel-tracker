@@ -1,5 +1,6 @@
 // 匯出、分享文字、算式、公費、搜尋等純計算。不碰畫面與網路，tests/tools.test.mjs 直接測這支。
 import { D, addDay, diffDay, md, wd, local, fmt, loc, nets, plan, shares, clock, stayOf, gstat, toMin, toTime, nDays } from './core.js';
+import { dist } from './geo.js';
 const nt = n => fmt(n, 'TWD'), sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const FUND = 'fund';   // 公費：不是成員，是付款人與還款對象的固定代號
@@ -75,6 +76,13 @@ export function wxPlan(dates, today) {
   const a = dates.filter(d => d >= today).sort(), lim = addDay(today, 15), n = a.filter(d => d <= lim), f = a.filter(d => d > lim); let y = f.length ? 1 : 0; while (y && addYear(f.at(-1), -y) > addDay(today, -7)) y++;
   return { now: n.length ? [n[0], n.at(-1)] : null, past: y ? [addYear(f[0], -y), addYear(f.at(-1), -y)] : null, years: y };
 }
+
+/* ── 日本氣象廳測站的實測積雪（測站表：elems 第六碼是 1 才有積雪計，座標是度、分） ── */
+export const snowSites = t => Object.entries(t).filter(([, v]) => v.elems?.[5] === '1').map(([id, v]) => [id, v.lat[0] + v.lat[1] / 60, v.lon[0] + v.lon[1] / 60]);
+export function nearSite(sites, p, max = 15) { let id = null; for (const [k, a, o] of sites) { const d = dist([a, o], p); if (d <= max) { max = d; id = k; } } return id; }   // 超過 15 公里，雪量可能差很多，寧可用推估
+export const siteFiles = (id, ms) => [9, 6].map(h => { const s = new Date(ms + h * 3600e3).toISOString(); return `${id}/${s.slice(0, 10).replace(/-/g, '')}_${String(s.slice(11, 13) - s.slice(11, 13) % 3).padStart(2, '0')}.json`; });   // 日本時間，三小時一份：這一份和前一份
+export const snowOf = j => Object.keys(j || {}).sort().reverse().map(k => j[k].snow).find(s => s && s[0] != null && s[1] === 0)?.[0] ?? null;   // 第二個數字是品質，0 才是正常
+export function snowText(now, fall) { const real = now.snow != null, cm = Math.round(real ? now.snow : (now.depth || 0) * 100), f = Math.round(fall || 0); return [cm && `積雪${real ? ' ' : '約 '}${cm} 公分`, f && `今天新雪 ${f} 公分`].filter(Boolean); }
 
 /* ── 回憶錄 ── */
 export function recap(T) {

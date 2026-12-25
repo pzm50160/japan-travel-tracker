@@ -293,7 +293,7 @@ const authZh = m => /invalid login/i.test(m) ? '信箱或密碼不對' : /alread
 /* ── 主畫面 ── */
 const view = () => { const h = location.hash.slice(1); return !has() ? 'trips' : V[h] ? h : 'today'; };
 let lastHtml = '', dragging = false;
-const keepMoving = () => { const s = $('#app .scene'); if (s) s.style.setProperty('--t0', (-performance.now() / 1000).toFixed(2) + 's'); };   // 風景接著動，不從頭開始
+let ahead = 0; const keepMoving = () => { const s = $('#app .scene'); if (s) s.style.setProperty('--t0', (-performance.now() / 1000 - ahead).toFixed(2) + 's'); };   // 風景接著動，不從頭開始
 // 手指還按著就先不重畫，不然按鈕在按下和放開之間被換掉，那一下會沒反應；放開後（最多等兩秒）補畫
 let held = 0, owed = 0; const letGo = () => { held = 0; if (owed) { clearTimeout(owed); owed = setTimeout(() => { owed = 0; render(); }); } };
 addEventListener('pointerdown', () => { held = Date.now(); }, true); addEventListener('pointercancel', letGo, true); addEventListener('click', letGo, true); addEventListener('pointerup', () => setTimeout(letGo, 80), true);
@@ -642,19 +642,29 @@ const wxAt = area => T().wx.find(x => (x.area || '') === area);   // 空白的�
 // 沒設定天氣地點時，用那個地區第一個景點的座標（不用住宿的，座標也只取到約一公里）
 const wxAuto = area => { const t = T(), s = G2.stops(t).find(s => (t.days[s.day].area || '') === area && !s.stay && !t.hotels.some(h => h.spot === s.k)); return s && { area, n: area || s.name, lat: +s.p[0].toFixed(2), lon: +s.p[1].toFixed(2) }; };
 const wxFor = area => wxAt(area) || wxAuto(area), wxList = t => [...t.wx, ...[...new Set(t.days.map(d => d.area || ''))].filter(a => !wxAt(a)).map(wxAuto).filter(Boolean)];
+const fresh = c => c?.cur != null && Date.now() - c.at < 4 * 3600e3;   // 四小時內查的才算「現在」
 function wxLine(date) {
   if (date < today()) return ''; const area = T().days.find(d => d.date === date)?.area || '', p = wxFor(area), btn = t => `<p style="margin-top:8px"><button class="btn sm" data-a="wx" data-v="${esc(area)}" ${ro() ? 'disabled' : ''}>${t}</button></p>`; if (!p) return ro() ? '' : btn('看這天的天氣');
-  const w = WX[wxKey(p)]?.d?.[date]; if (!w) return btn(esc(p.n) + '：還沒有天氣資料'); const [e, s] = X.sky(w.c), t = n => String(Math.round(n)).replace('-', '−') + '°';
+  const c = WX[wxKey(p)], w = c?.d?.[date]; if (!w) return btn(esc(p.n) + '：還沒有天氣資料'); const t = n => String(Math.round(n)).replace('-', '−') + '°';
+  if (date === today() && fresh(c) && c.now) { const n = c.now, [e, s] = X.sky(c.cur), more = [...X.snowText(n, w.s), ...(w.p == null ? [] : [`降水 ${w.p}%`])]; return `<button class="wxnow num" data-a="wx" data-v="${esc(area)}" ${ro() ? 'disabled' : ''}><span><b>${t(n.t)}</b><span class="g">${e} ${s}<small>${esc(p.n)}${n.feel == null ? '' : `・<span>體感 ${t(n.feel)}</span>`}</small></span><small class="r">最高 ${t(w.hi)}<br>最低 ${t(w.lo)}</small></span>${more.length ? `<span class="more">${more.map(x => `<span>${x}</span>`).join('')}</span>` : ''}</button>`; }
+  const [e, s] = X.sky(w.c);
   return btn(`${w.y ? '去年同日 ' : ''}${e} ${s}　${t(w.hi)} / ${t(w.lo)}${w.p == null ? '' : `　降水 ${w.p}%`}`);
 }
 const getJson = async u => { const r = await fetch(u, { signal: AbortSignal.timeout?.(12000) }); if (!r.ok) throw new Error('查不到'); return r.json(); };
+// 日本有積雪測站的地方，積雪改用氣象廳實測；附近沒有測站或查不到，就留著推估的
+async function realSnow(p) {
+  let s = await store.get('jma'); if (!s || Date.now() - s.at > 30 * 864e5) { s = { at: Date.now(), list: X.snowSites(await getJson(EXT.jma + 'const/amedastable.json')) }; store.put('jma', s); }
+  const id = X.nearSite(s.list, [p.lat, p.lon]); if (id) for (const f of X.siteFiles(id, Date.now())) { const v = X.snowOf(await getJson(EXT.jma + 'data/point/' + f).catch(() => null)); if (v != null) return v; } return null;
+}
 async function loadWx() {
   if (!has() || !navigator.onLine) return; let hit = false; const id = sync.id;
   for (const p of wxList(T())) {
-    const k = wxKey(p), c = WX[k] ||= await store.get(k) || { at: 0, try: 0 }; if (c.d) hit = true; if (Date.now() - c.at < 3 * 3600e3 || Date.now() - c.try < 300e3) continue; c.try = Date.now();
+    const k = wxKey(p), c = WX[k] ||= await store.get(k) || { at: 0, try: 0 }; const here = T().days.some(d => d.date === today() && (d.area || '') === (p.area || '')); if (c.d) hit = true; if (Date.now() - c.at < (here ? 1 : 3) * 3600e3 || Date.now() - c.try < 300e3) continue; c.try = Date.now();
     const plan = X.wxPlan(T().days.filter(d => (d.area || '') === (p.area || '')).map(d => d.date), today()), d = {}, q = ([s, e], x) => new URLSearchParams({ latitude: p.lat, longitude: p.lon, start_date: s, end_date: e, timezone: 'auto', daily: 'weather_code,temperature_2m_max,temperature_2m_min' + x }).toString();
-    const put = (j, y) => j.daily.time.forEach((k, i) => { if (j.daily.temperature_2m_max[i] != null) d[y ? X.addYear(k, y) : k] = { c: j.daily.weather_code[i], hi: j.daily.temperature_2m_max[i], lo: j.daily.temperature_2m_min[i], p: j.daily.precipitation_probability_max?.[i], y }; });
-    try { if (plan.past) put(await getJson(EXT.past + '?' + q(plan.past, '')), plan.years); let cur = null; if (plan.now) { const j = await getJson(EXT.wx + '?' + q(plan.now, ',precipitation_probability_max') + '&current=weather_code'); put(j, 0); cur = j.current?.weather_code ?? null; } Object.assign(c, { d, cur, at: Date.now() }); store?.put(k, c); hit = true; } catch { /* 五分鐘後再試 */ }
+    const put = (j, y) => j.daily.time.forEach((k, i) => { if (j.daily.temperature_2m_max[i] != null) d[y ? X.addYear(k, y) : k] = { c: j.daily.weather_code[i], hi: j.daily.temperature_2m_max[i], lo: j.daily.temperature_2m_min[i], p: j.daily.precipitation_probability_max?.[i], s: j.daily.snowfall_sum?.[i], y }; });
+    try { if (plan.past) put(await getJson(EXT.past + '?' + q(plan.past, '')), plan.years); let cur = null, now = null; if (plan.now) { const j = await getJson(EXT.wx + '?' + q(plan.now, ',precipitation_probability_max,snowfall_sum') + '&current=weather_code,temperature_2m,apparent_temperature,snow_depth'), n = j.current; put(j, 0); cur = n?.weather_code ?? null; if (n?.temperature_2m != null) now = { t: n.temperature_2m, feel: n.apparent_temperature, depth: n.snow_depth }; }
+      Object.assign(c, { d, cur, now, at: Date.now() }); store?.put(k, c); hit = true;
+      if (here && now && COUNTRY[T().cur] === COUNTRY.JPY && (now.depth > 0 || now.t < 5)) realSnow(p).then(v => { if (v == null || c.now !== now) return; now.snow = v; store?.put(k, c); if (sync?.id === id) render(); }).catch(() => { /* 用推估的 */ }); } catch { /* 五分鐘後再試 */ }
   }
   if (hit && sync?.id === id) render();
 }
@@ -694,7 +704,7 @@ Object.assign(SH, {
   spot: d => [T().spots[d.k]?.name || '地點', spotBox(d.k) + `<div class="row" style="padding:0 14px 8px">${G2.ll(T().spots[d.k]) ? `<button type="button" class="btn sm" data-a="mapAt" data-k="${esc(d.k)}">在地圖上看</button>` : ''}${ro() ? '' : `<button type="button" class="btn sm" data-a="pinSet" data-k="${esc(d.k)}">${G2.ll(T().spots[d.k]) ? '位置不對，重新標' : '標出位置'}</button>`}</div>`],
   wish: d => [d.id ? '修改想去' : '新增想去', field('想去哪裡', 't', d.t, 'text', 'placeholder="例：流冰館"') + area('備註或網址', 'note', d.note, 'style="min-height:90px"'), '儲存', d.id],
   fund: d => ['收公費', `<p class="soft" style="margin-bottom:12px">大家先各繳一筆，之後記帳的付款人選「公費」。旅程結束沒花完的，會算進還款建議裡退回去。</p><span class="lab">誰繳了</span>${chips('sel', mems(), d.sel)}${field('每個人繳多少（台幣）', 'amt', d.amt, 'text', 'inputmode="decimal"')}${field('日期', 'date', d.date, 'date')}`, '儲存'],
-  wx: d => ['這天的天氣', `<p class="soft" style="margin-bottom:12px">${d.area ? `設定「${esc(d.area)}」是哪裡，同地區的每一天都會有天氣。` : '設定地點，沒填地區的日子都會用這裡的天氣。'}16 天內是預報，更遠的日子先看去年同一天。</p>${field('地點名稱', 'q', d.q, 'text', 'placeholder="例：網走市"')}${d.res ? `<span class="lab">是哪一個？</span>${chips('pick', d.res.map((r, i) => [String(i), r.n]), d.pick)}` : ''}<p class="soft">地點 © OpenStreetMap，天氣 Open-Meteo.com</p>`, d.res && d.pick !== '' ? '用這個地點' : '查詢', d.id],
+  wx: d => ['這天的天氣', `<p class="soft" style="margin-bottom:12px">${d.area ? `設定「${esc(d.area)}」是哪裡，同地區的每一天都會有天氣。` : '設定地點，沒填地區的日子都會用這裡的天氣。'}16 天內是預報，更遠的日子先看去年同一天。</p>${field('地點名稱', 'q', d.q, 'text', 'placeholder="例：網走市"')}${d.res ? `<span class="lab">是哪一個？</span>${chips('pick', d.res.map((r, i) => [String(i), r.n]), d.pick)}` : ''}<p class="soft">地點 © OpenStreetMap，天氣 Open-Meteo.com，日本的積雪是氣象廳（気象庁）測站實測，寫「約」的是推估</p>`, d.res && d.pick !== '' ? '用這個地點' : '查詢', d.id],
   diary: d => [d.id ? '修改日記' : '寫日記', field('日期', 'd', d.d, 'date') + area('今天發生什麼事', 'txt', d.txt, 'style="min-height:160px"') + `<div class="photo">${[...d.ph.map(p => img(p)), ...d.blobs.map(b => URL.createObjectURL(b))].map((u, i) => `<span class="ph" style="position:relative"><img src="${esc(u)}" alt=""><button type="button" class="phx" data-a="diaryX" data-i="${i}" aria-label="拿掉這張照片">✕</button></span>`).join('')}${d.ph.length + d.blobs.length < 9 ? '<label class="btn sm">＋ 加照片<input type="file" accept="image/*" data-file="diary" hidden></label>' : ''}</div>`, '儲存', d.id],
   memo: d => ['回憶文字', '<p class="soft" style="margin-bottom:8px">開頭打「## 」是標題，用 ** 包起來是粗體。</p>' + area('內容', 'txt', d.txt, 'style="min-height:300px"'), '儲存'],
   mail: d => ['寄 Email', field('寄給誰（多位用逗號隔開）', 'to', d.to, 'text', 'inputmode="email" autocapitalize="off"') + field('寄件人名稱', 'from', d.from), '打開信箱 App'],
@@ -768,12 +778,17 @@ const quick = () => { const s = (k, t) => qi(k) + t; return `<div class="quick" 
 function sceneNow(day) {   // day：行程頁看的那一天；不給就是現在
   const t = T(), d = today(), date = day || C.nearDay(t, d), live = date === d, i = t.days.findIndex(x => x.date === date), w = wxFor(t.days[i]?.area || '') || t.wx[0], c = w && WX[wxKey(w)], f = c?.d?.[date], p = G2.stops(t, i)[0]?.p || (w ? [w.lat, w.lon] : G2.stops(t)[0]?.p) || [];
   const at = new Date(Math.floor(Date.now() / 6e5) * 6e5 + diffDay(d, date) * 864e5), tz = -at.getTimezoneOffset(), when = day && !live ? new Date(Date.parse(date + 'T12:00Z') - (p[1] ?? tz / 4) * 24e4) : at;   // 看別天就畫中午
-  const go = SC.dayScene(t, date, day ? undefined : live ? nowMin() : undefined); if (!day && !live && d < t.start && t.flights.length) go.ride = 'plane'; return { ...SC.sceneOf({ when, lat: p[0], lon: p[1], tz, code: live && c?.cur != null && Date.now() - c.at < 4 * 3600e3 ? c.cur : f?.c, lo: f?.lo }), ...go };
+  const go = SC.dayScene(t, date, day ? undefined : live ? nowMin() : undefined); if (!day && !live && d < t.start && t.flights.length) go.ride = 'plane'; return { ...SC.sceneOf({ when, lat: p[0], lon: p[1], tz, code: live && fresh(c) ? c.cur : f?.c, lo: f?.lo }), ...go };
 }
 const riders = t => t.members.map(m => m.a ? { img: img(m.a) } : { t: m.e || (m.n || '?')[0] }), liveScene = day => SC.draw(sceneNow(day), riders(T()));
+const HONK = { n: 0, stop: null };
 SH.cover = () => { const c = T().covers?.[0] || '', art = /^(.*\/art\/(?!live)[\w-]+\.svg)(#still)?$/.exec(c)?.[1]; return ['換封面', `<div class="covers"><button type="button" data-a="coverSet" data-v="${esc(art || new URL('art/live.svg', location).href.split('#')[0])}">${liveScene()}<b>會動的風景<small class="soft" style="display:block">跟著當地的時間和天氣、接下來要去的地方、搭的交通工具自動變</small></b></button>${art ? `<button type="button" data-a="coverSet" data-v="${esc(art)}#still"><img src="${esc(art)}" alt=""><b>行程附的插畫</b></button>` : ''}<button type="button" data-a="coverPick"><b>＋ 選一張照片</b></button></div>`]; };
 Object.assign(A, {
-  honk(b) { const s = $('#app .scene'); if (!s) return; s.classList.remove('honk'); s.getBoundingClientRect(); s.classList.add('honk'); navigator.vibrate?.(20); },
+  honk() {   // 喊一聲、跳起來、風景衝快一下；連點就重來
+    const s = $('#app .scene'); if (!s) return; HONK.stop?.(); const t0 = performance.now(), go = s.getAnimations({ subtree: true }).filter(a => /^(roll|spin|leg|flake|drop)$/.test(a.animationName)); go.forEach(a => a.updatePlaybackRate(5));
+    s.getBoundingClientRect(); s.classList.add('honk'); s.insertAdjacentHTML('beforeend', SC.cheer(s.dataset.ride, HONK.n++, s.dataset.wx === 'snow')); navigator.vibrate?.([35, 45, 70]);
+    const t = setTimeout(() => HONK.stop?.(), 1600); HONK.stop = () => { clearTimeout(t); HONK.stop = null; ahead += (performance.now() - t0) / 1000 * 4; go.forEach(a => a.updatePlaybackRate(1)); s.classList.remove('honk'); s.querySelector('.cheer')?.remove(); };
+  },
   async coverSet(b) { if (await act(t => { t.covers = [b.v, ...(t.covers || []).slice(1)]; }, '封面已更新')) close(); }
 });
 
