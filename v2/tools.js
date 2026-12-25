@@ -94,6 +94,18 @@ export function eve(T, date, min, up) {
 }
 export const snowDrive = (w, drive) => drive && w?.s >= 5 ? `會下大約 ${Math.round(w.s)} 公分的雪，開車多留一點時間` : '';   // 五公分以上路面就會明顯變慢；去年的資料沒有 s，不會誤報
 
+/* ── 換頁方向、左右滑、金額跳動 ── */
+const ORD = ['today', 'plan', 'money', 'more'], rank = v => ORD.includes(v) ? ORD.indexOf(v) : ORD.length;   // 選單由左到右，其他細項頁都排在「更多」後面
+export function motion(a, b) {
+  if (!a) return ''; if (a.v !== b.v) return rank(a.v) > rank(b.v) ? 'back' : 'fwd'; if (a.seg !== b.seg) return 'fade';
+  return b.v !== 'plan' || a.day === b.day ? '' : a.day < b.day ? 'dfwd' : 'dback';
+}
+export const swipe = (dx, dy, ms) => Math.abs(dx) > 1.5 * Math.abs(dy) && (Math.abs(dx) > 70 || Math.abs(dx) > 30 && Math.abs(dx) / ms > .3) ? dx < 0 ? 1 : -1 : 0;   // 1 是後一天
+export function tween(a, b, k) {   // 金額從 a 跑到 b 的中途樣子；幣別、正負不同就直接給結果
+  const re = /^(\D*)([\d,]*\d(?:\.\d+)?)$/, x = re.exec(a || ''), y = re.exec(b); if (k >= 1 || !x || !y || x[1] !== y[1]) return b;
+  const n = s => +s.replace(/,/g, ''), d = (y[2].split('.')[1] || '').length; return y[1] + (n(x[2]) + (n(y[2]) - n(x[2])) * k).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
 /* ── 回憶錄 ── */
 export function recap(T) {
   const by = f => Object.entries(T.exps.reduce((o, e) => { const k = f(e); if (k) o[k] = (o[k] || 0) + e.twd; return o; }, {})).sort((a, b) => b[1] - a[1]);

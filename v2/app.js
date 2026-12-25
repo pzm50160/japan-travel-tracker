@@ -137,7 +137,7 @@ const V = {
     const cv = t.covers?.[0], art = `<div class="hero">${ownCover(cv) ? `<img src="${esc(img(cv))}" alt="封面照片">` : `<button class="live" data-a="honk" aria-label="風景，點一下打招呼">${liveScene()}</button>`}${guest() || ro() ? '' : '<button class="btn sm cover" data-a="cover">換封面</button>'}`;
     const [a1, a2] = two(all), [b1, b2] = money2(bud - used, t.budget - sum(all, e => C.loc(e, t)));
     const mem = `<section class="faces">${t.members.map(m => `<button data-a="memShow" data-id="${esc(m.id)}">${face(m)}<span>${esc(m.n)}</span></button>`).join('')}${ro() || !t.code ? '' : '<button data-a="invite"><span class="av plus">＋</span><span>邀請旅伴</span></button>'}</section>`;
-    const dy = X.daily(t, d), dyT = dy == null ? '' : `<span class="soft num" style="display:block">${left > 0 ? '平均每天 ' + nt(dy) : dy >= 0 ? '今天還能花 ' + nt(dy) : '今天超過 ' + nt(-dy)}</span>`, boxes = x => `<section class="two">${x || `<div class="card">已花費<b class="num">${a1}</b><span class="soft num">${a2 ? a2 + '・' : ''}${all.length} 筆</span></div>`}${bud ? `<div class="card">${bud < used ? '超出預算' : '預算剩下'}<b class="num ${bud < used ? 'neg' : ''}">${b1.replace('−', '')}</b><span class="soft">已用 ${pct}%${b2 ? '・' + b2.replace('−', '') : ''}</span>${dyT}</div>` : '<div class="card">預算<b>還沒設定</b><span class="soft">在「旅程與成員」填</span></div>'}</section>`;
+    const dy = X.daily(t, d), dyT = dy == null ? '' : `<span class="soft num" style="display:block">${left > 0 ? '平均每天 ' + nt(dy) : dy >= 0 ? '今天還能花 ' + nt(dy) : '今天超過 ' + nt(-dy)}</span>`, boxes = x => `<section class="two">${x || `<div class="card">已花費<b class="num" data-n="all">${a1}</b><span class="soft num">${a2 ? a2 + '・' : ''}${all.length} 筆</span></div>`}${bud ? `<div class="card">${bud < used ? '超出預算' : '預算剩下'}<b class="num ${bud < used ? 'neg' : ''}" data-n="bud${bud < used}">${b1.replace('−', '')}</b><span class="soft">已用 ${pct}%${b2 ? '・' + b2.replace('−', '') : ''}</span>${dyT}</div>` : '<div class="card">預算<b>還沒設定</b><span class="soft">在「旅程與成員」填</span></div>'}</section>`;
     const spent = all.filter(e => e.date === d).sort(C.byOrder);
     const before = `<section><h2>出發前還要做 <a class="btn sm" href="#todo">${todo.length ? '全部 ' + todo.length + ' 項' : '待辦清單'}</a></h2>${todo.length ? `<div class="card pad">${todo.slice(0, 4).map(i => ck(i)).join('')}</div>` : '<div class="empty">目前沒有待辦</div>'}</section>`;
     if (!day) return `<section class="card">${art}<div class="pad">${left > 0 ? `<p>距離出發</p><p class="big num">${left} 天</p>` : '<p class="big">旅程已結束</p>'}<p>${range(t.start, t.end)}，共 ${C.nDays(t)} 天・${t.members.length} 人</p></div></div></section>${quick()}${left === 1 ? eveCard(t, d, null) : ''}${mine(t)}${mem}
@@ -147,7 +147,7 @@ const V = {
     const tmr = up?.date === C.addDay(d, 1), nxt = nx ? `<p>${up.date > d ? '明天第一站' : '下一站'}・${esc(nx.t)}</p><h3>${esc(nx.txt)}</h3><p class="soft">${esc(nx.sub)}</p><div class="row" style="margin-top:10px">${s ? `<a class="btn y" target="_blank" rel="noopener" href="${esc(mapOf(s))}">導航</a>${s.mc ? `<button class="btn" data-a="copy" data-v="${esc(s.mc)}">複製 MapCode</button>` : ''}` : ''}${ro() ? '' : `<button class="btn" data-a="addFrom" data-id="${esc(nx.id)}">在這裡記帳</button>`}</div>` : '';
     return `<section class="card">${art}<div class="pad"><p>${day.pre ? `行前，${left === 1 ? '明天' : left + ' 天後'}出發` : `${C.dayNo(t, day)}，共 ${C.nDays(t)} 天`}・${t.members.length} 人・${md(d)}（${wd(d)}）${now()}</p><h1>${esc(day.title || t.name)}</h1>${wxLine(d)}${sunCard(d)}</div></div></section>${quick()}${mine(t)}${day.pre && todo.length ? before : ''}
       ${tmr ? eveCard(t, d, up, `<div class="next pad">${nxt}</div>`) : (nx ? `<section class="card next pad">${nxt}</section>` : '') + eveCard(t, d, up)}
-      ${boxes(`<div class="card">今天花費<b class="num">${c1}</b><span class="soft num">${c2 ? c2 + '・' : ''}${td.length} 筆</span></div>`)}
+      ${boxes(`<div class="card">今天花費<b class="num" data-n="day">${c1}</b><span class="soft num">${c2 ? c2 + '・' : ''}${td.length} 筆</span></div>`)}
       ${todayStamps(t, d)}
       <section><h2>今天的行程 <a class="btn sm" href="#plan">看完整行程</a></h2>${day.items.length ? `<div class="card pad"><ul class="mini">${day.items.map((x, k) => `<li class="${ck2[k] != null && ck2[k] <= nowMin() ? 'past' : ''}"><span class="num">${esc(x.t || '未定')}</span><span>${esc(x.txt)}</span></li>`).join('')}</ul></div>` : '<div class="empty">今天沒有安排</div>'}</section>
       ${h ? `<section><h2>今晚住這裡</h2><div class="card" style="background:var(--green-l)"><p class="pad" style="font-size:19px">${esc(t.spots[h.spot]?.name || '住宿')}</p>${spotBox(h.spot)}</div></section>` : ''}
@@ -190,7 +190,7 @@ const V = {
       <section><h2>誰先付的</h2><div class="card pad">${bars(desc(by('by')).map(([k, v, l]) => { const a = all.filter(e => e.by === k), p = PAYS.map(x => [x, sum(a.filter(e => e.pay === x), e => e.twd)]).filter(x => x[1]).map(x => x[0] + ' ' + nt(x[1])); return [M(k).n, v, `${a.length} 筆・${pc(v)}・${p.join('、')}`, '', l, face(M(k), 'av sm')]; }), 'sky')}</div></section>
       <section><h2>花最多的 10 筆</h2><div class="card" style="padding:0 16px">${[...all].sort((x, y) => y.twd - x.twd).slice(0, 10).map((e, i) => `<div class="li" data-a="exp" data-id="${esc(e.id)}" role="button" tabindex="0"><span class="num">${i + 1}</span><div class="g">${esc(e.name)}<small>${md(e.date)}・${esc(e.cat)}・${esc(M(e.by).n)}付${e.store && e.store !== e.name ? '・' + esc(e.store) : ''}</small></div><span class="num" style="text-align:right">${both(e.twd, C.loc(e, t))}</span></div>`).join('') || '<p class="pad">還沒有花費</p>'}</div></section><button class="btn wide" data-a="csv">匯出帳目（Excel 可開）</button>`;
     }
-    return top + `<section><h1 class="num" id="tot">${a1}</h1><p class="soft num" id="totSub">${a2 ? a2 + '・' : ''}共 ${all.length} 筆</p></section><input type="search" id="q" placeholder="搜尋項目、店名、備註、日期或金額" aria-label="搜尋花費" value="${esc(U.q)}"><div style="height:12px"></div>${seg('by', U.by, [['date', '依日期'], ['cat', '依分類'], ['by', '依付款人']])}<div id="list">${expList()}</div>`;
+    return top + `<section><h1 class="num" id="tot" data-n="all">${a1}</h1><p class="soft num" id="totSub">${a2 ? a2 + '・' : ''}共 ${all.length} 筆</p></section><input type="search" id="q" placeholder="搜尋項目、店名、備註、日期或金額" aria-label="搜尋花費" value="${esc(U.q)}"><div style="height:12px"></div>${seg('by', U.by, [['date', '依日期'], ['cat', '依分類'], ['by', '依付款人']])}<div id="list">${expList()}</div>`;
   },
   more() {
     const t = T(), a = t.todo.flatMap(g => g.items), p = packGroups().flatMap(x => x[1]), st = packDoc(t).st;
@@ -298,9 +298,20 @@ let ahead = 0; const keepMoving = () => { const s = $('#app .scene'); if (s) s.s
 // 手指還按著就先不重畫，不然按鈕在按下和放開之間被換掉，那一下會沒反應；放開後（最多等兩秒）補畫
 let held = 0, owed = 0; const letGo = () => { held = 0; if (owed) { clearTimeout(owed); owed = setTimeout(() => { owed = 0; render(); }); } };
 addEventListener('pointerdown', () => { held = Date.now(); }, true); addEventListener('pointercancel', letGo, true); addEventListener('click', letGo, true); addEventListener('pointerup', () => setTimeout(letGo, 80), true);
+// 換頁往左右滑入、換天只動那天的內容；背景同步的重畫不會動
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches; let was = null; const shown = {};
+function move(v) {
+  const now = v && { v, day: U.day, seg: v === 'plan' ? U.plan : v === 'money' ? U.money : '' }, m = now ? X.motion(was, now) : ''; was = now; const c = $('#app').classList; c.remove('fwd', 'back', 'dfwd', 'dback', 'fade', 'drag'); if (m) c.add(m);
+}
+function rollNums() {   // 金額和上次看到的不一樣時，數字跑過去
+  for (const e of $('#app').querySelectorAll('[data-n]')) {
+    const k = sync.id + e.dataset.n, a = shown[k], b = e.textContent, t0 = performance.now(); shown[k] = b; if (a == null || a === b || calm()) continue;
+    const f = t => { if (!e.isConnected) return; const p = Math.min(1, Math.max(0, t - t0) / 600); e.textContent = X.tween(a, b, 1 - (1 - p) ** 3); if (p < 1) requestAnimationFrame(f); }; e.textContent = X.tween(a, b, 0); requestAnimationFrame(f);
+  }
+}
 function render(top) {
   if (dragging) return; if (!top && held && Date.now() - held < 2000) { owed ||= setTimeout(() => { owed = held = 0; render(); }, 2000); return; } cache = null;
-  document.body.classList.toggle('out', !user || !!U.going); if (!user || U.going) { $('#app').innerHTML = lastHtml = authView(); keepMoving(); $('#offBar').innerHTML = ''; return; }
+  document.body.classList.toggle('out', !user || !!U.going); if (!user || U.going) { move(null); $('#app').innerHTML = lastHtml = authView(); keepMoving(); $('#offBar').innerHTML = ''; return; }
   const v = view(), n = sync.pending(), bad = sync.failed.length;
   $('#tripBtn').textContent = has() ? T().name : '旅遊記帳';
   $('#net').className = 'net' + (bad || !sync.online ? ' off' : n ? ' wait' : ''); $('#net').innerHTML = `<i></i>${bad ? bad + ' 筆沒存進去' : !sync.online ? '離線' : n ? '上傳中' : '已同步'}`;
@@ -309,7 +320,7 @@ function render(top) {
   document.body.classList.toggle('nonav', !has());
   const html = V[v](), f = document.activeElement?.id;
   if (html !== lastHtml || top) {
-    if (f === 'q' && v === 'money' && !top) $('#list').innerHTML = expList(); else if (['tq', 'fq', 'cA', 'cB'].includes(f) && !top) { /* 正在打字，不要搶焦點 */ } else { $('#app').innerHTML = html; keepMoving(); }
+    if (f === 'q' && v === 'money' && !top) $('#list').innerHTML = expList(); else if (['tq', 'fq', 'cA', 'cB'].includes(f) && !top) { /* 正在打字，不要搶焦點 */ } else { move(v); $('#app').innerHTML = html; keepMoving(); rollNums(); }
     lastHtml = html; const s = $('.days'), b = s?.querySelector('[aria-pressed=true]'); if (b) s.scrollLeft = b.offsetLeft - s.offsetLeft - 90;
   }
   if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
@@ -573,6 +584,19 @@ const A = {
   }
 };
 const packMark = (k, v) => act(t => { const p = packDoc(t), st = { ...p.st }; if (st[k] === v) delete st[k]; else st[k] = v; t.pack = { ...p, st }; }, '', 1);
+
+/* ── 行程頁左右滑換天：內容跟著手指，放開才換 ── */
+let sw = null; const swOff = () => { sw = null; $('#app').classList.remove('drag'); }, dayBy = n => { const l = T().days; return l[l.findIndex(d => d.date === U.day) + n]?.date; };
+document.addEventListener('touchstart', e => {
+  swOff(); const t = e.touches[0]; if (e.touches.length > 1 || !user || !has() || view() !== 'plan' || U.plan !== 'days' || dlg.open || dragging || !e.target.closest('#app') || e.target.closest('.days,.scroll,input,textarea,select')) return;
+  if (t.clientX > 24 && t.clientX < innerWidth - 24) sw = { x: t.clientX, y: t.clientY, at: performance.now(), on: false };   // 最邊邊留給手機的「返回」手勢
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!sw) return; if (e.touches.length > 1) return swOff(); const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+  if (!sw.on) { if (Math.hypot(dx, dy) < 10) return; if (Math.abs(dx) < 1.5 * Math.abs(dy)) return swOff(); sw.on = true; }
+  if (!calm()) { $('#app').style.setProperty('--dx', dx * (dayBy(dx < 0 ? 1 : -1) ? .7 : .2) + 'px'); $('#app').classList.add('drag'); }   // 沒有下一天了就拉不太動
+}, { passive: true });
+document.addEventListener('touchend', e => { if (!sw) return; const c = e.changedTouches[0], n = sw.on ? X.swipe(c.clientX - sw.x, c.clientY - sw.y, performance.now() - sw.at) : 0, d = n && dayBy(n); swOff(); if (d) { U.day = d; render(1); } }); document.addEventListener('touchcancel', swOff);
 
 /* ── 拖曳排序：拖的時候只用位移，放開才真的改順序 ── */
 document.addEventListener('pointerdown', ev => {

@@ -28,6 +28,7 @@ test('明天：只有預報，不會寫成「現在」', async () => { await A.g
 test('測站查不到：改用推估，標上「約」，天氣照常顯示', async () => { cm = null; await again(); await A.see('積雪約 24 公分'); assert.ok((await card()).includes('−4°')); });
 test('服務沒給現在的溫度：退回原本的一行預報，不會空白或寫 NaN', async () => { const old = now; now = { weather_code: 73 }; await again(); await A.see('降水 80%'); assert.equal(await A.p.$('.wxnow'), null); assert.doesNotMatch(await A.app(), /NaN|undefined/); now = old; });
 test('點封面：喊話、噴雪花、風景衝快，結束後自己收乾淨；連點不會越疊越多', async () => {
+  await A.p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);   // 自己指定，不要跟著這台電腦的 Windows 動畫設定變
   const rate = () => A.p.evaluate(() => document.querySelector('.scene .roll').getAnimations()[0].playbackRate); assert.equal(await rate(), 1); await A.sel('[data-a=honk]'); assert.ok(await A.p.$('.scene.honk .cheer')); assert.ok(await rate() > 3); const a = await A.p.$eval('.cheer text', e => e.textContent); await wait(150); await A.shot('131點封面');
   await A.sel('[data-a=honk]'); assert.notEqual(await A.p.$eval('.cheer text', e => e.textContent), a, '連點會換話'); await A.sel('[data-a=honk]'); assert.equal((await A.p.$$('.cheer')).length, 1); await wait(2300); assert.equal(await A.p.$('.cheer'), null); assert.equal(await A.p.$('.scene.honk'), null); assert.equal(await rate(), 1);
 });
