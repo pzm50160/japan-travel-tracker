@@ -1,6 +1,6 @@
 // 分攤畫面、每筆的頭像、首頁「我的帳」、邀請連結、每天不同的封面
 import { test, before, after } from 'node:test'; import assert from 'node:assert/strict';
-import { P, launch, wait, errs, over } from './phone.mjs'; import { start } from './server.mjs'; import * as C from '../v2/core.js';
+import fs from 'fs'; import { P, launch, wait, errs, over } from './phone.mjs'; import { start } from './server.mjs'; import * as C from '../v2/core.js';
 const PORT = 6107, URL_ = `http://localhost:${PORT}/v2/`, today = C.local(new Date()), day = n => C.addDay(today, n); let S, B, A;
 const rows = async (q, a) => (await S.db.query(q, a)).rows, doc = (id, kind, data) => S.db.query(`insert into trip_docs(trip_id,id,kind,data) values('t1',$1,$2,$3)`, [id, kind, JSON.stringify(data)]);
 const e = (id, name, twd, d, by, mode, parts) => S.db.query(`insert into expenses (id,trip_id,name,amount,amount_original,currency,date,cat,pay,store,payer_id,split_mode,participants,created_by,sort_order,created_at) values ($1,'t1',$2,$3,$3,'TWD',$4,'餐飲','現金','',$5,$6,$7,$5,600,now())`, [id, name, twd, d, by, mode, JSON.stringify(parts)]);
@@ -57,21 +57,36 @@ test('行程頁：每天的圖不一樣，跟著那天的天氣、地點、交�
   let s = await at(day(1)); assert.equal(s.ride, 'train'); assert.equal(s.place, 'torii'); assert.equal(s.wx, 'rain'); assert.equal(s.time, 'day'); await A.shot('123每天封面');
   s = await at(day(2)); assert.equal(s.ride, 'ship'); assert.equal(s.place, 'ice'); assert.ok(await over(A) <= 1);
 });
-test('邀請連結：複製出來的網址帶著邀請碼', async () => {
-  await A.p.evaluate(() => { window.cp = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async v => { window.cp = v; } } }); });
-  await A.go('info'); await A.tap('複製邀請連結'); await A.see('邀請連結已複製'); const cp = await A.p.evaluate(() => window.cp); assert.equal(cp, URL_ + '?openExternalBrowser=1#join=JOIN77', '帶著 LINE 的設定，從 LINE 點開才會用手機的瀏覽器');
-  const L = await P.open('從 LINE 點開', B, cp); await L.see('旅伴邀請你'); assert.equal(await L.p.evaluate(() => location.search + location.hash), '', '網址收乾淨，之後加到主畫面或再分享不會帶著');
+const LINK = URL_ + '?openExternalBrowser=1&join=JOIN77';
+test('邀請連結：複製和分享都已經帶好邀請碼，旅伴不用自己打', async () => {
+  await A.p.evaluate(() => { window.cp = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async v => { window.cp = v; } } }); navigator.share = async d => { window.sh = d.text; }; });
+  await A.go('info'); await A.tap('複製邀請連結'); await A.see('邀請連結已複製'); assert.equal(await A.p.evaluate(() => window.cp), LINK, '帶著 LINE 的設定，從 LINE 點開才會用手機的瀏覽器');
+  await A.tap('傳給旅伴'); const t = await A.p.evaluate(() => window.sh); assert.ok(t.includes(LINK)); assert.doesNotMatch(t, /邀請碼/, '寫了邀請碼會讓人以為要自己打');
+  assert.equal(await A.p.$$eval('#app button', a => a.filter(b => b.dataset.v === 'JOIN77').length), 0, '不留只複製邀請碼的按鈕，免得傳錯'); await A.shot('125邀請頁');
 });
-test('旅伴點連結：不用打邀請碼、不用註冊，選自己是誰就進去', async () => {
-  const G = await P.open('乙', B, URL_ + '#join=join77'); await G.see('旅伴邀請你'); await G.shot('124邀請'); await G.tap('免註冊，直接加入'); await G.see('加入「四人旅行」', 9000); await G.tap('小美'); await G.ok('已加入 四人旅行'); await G.synced();
-  assert.doesNotMatch(await G.p.evaluate(() => location.hash), /join/); await G.p.reload(); await wait(900); assert.equal(await G.p.$('dialog[open]'), null, '加入過就不再問');
+test('旅伴點連結：不用登入、不用打邀請碼，直接選自己是誰就進去', async () => {
+  const G = await P.open('乙', B, LINK); await G.see('加入「四人旅行」', 9000); await G.shot('124邀請'); assert.equal(await G.p.evaluate(() => location.search + location.hash), '', '網址收乾淨，加到主畫面或再分享不會帶著');
+  await G.sel('dialog .x'); await G.tap('加入旅伴的旅程'); await G.see('加入「四人旅行」'); assert.equal(await G.p.$('[data-f=code]'), null, '不小心關掉，再進來也不用打邀請碼');
+  await G.tap('小美'); await G.ok('已加入 四人旅行'); await G.synced(); await G.p.reload(); await wait(900); assert.equal(await G.p.$('dialog[open]'), null, '加入過就不再問');
+  await G.p.goto(LINK); await G.see('你已經在這趟旅程裡', 9000); assert.equal((await rows(`select count(*)::int n from user_trips where trip_id='t1'`))[0].n, 2, '再點一次不會重複加入');
 });
-test('有帳號的人點連結：登入後自動跳出加入；已經在裡面的直接打開旅程', async () => {
-  const b = await P.open('丙', B, URL_ + '#join=JOIN77'); await b.see('旅伴邀請你'); await b.p.type('#a-email', 'b@test.test'); await b.p.type('#a-pw', 'test1234'); await b.sel('#authForm .main'); await b.see('加入「四人旅行」', 9000); await b.tap('大華'); await b.ok('已加入 四人旅行'); await b.synced();
-  await b.p.goto('about:blank'); await b.p.goto(URL_ + '#join=JOIN77'); await b.see('你已經在這趟旅程裡', 9000); assert.equal(await b.p.$('dialog[open]'), null);
+test('以前傳出去的舊連結一樣直接進去', async () => { const o = await P.open('舊連結', B, URL_ + '#join=join77'); await o.see('加入「四人旅行」', 9000); });
+test('有帳號的人點連結：可以改用帳號登入，登入後接著加入；已經在裡面的直接打開旅程', async () => {
+  const b = await P.open('丙', B, LINK); await b.see('加入「四人旅行」', 9000); await b.tap('改用帳號登入'); await b.see('旅伴邀請你'); await b.p.type('#a-email', 'b@test.test'); await b.p.type('#a-pw', 'test1234'); await b.sel('#authForm .main'); await b.see('加入「四人旅行」', 9000); assert.doesNotMatch(await b.text(), /改用帳號登入/); await b.tap('大華'); await b.ok('已加入 四人旅行'); await b.synced();
+  assert.equal((await rows(`select user_id from user_trips where trip_id='t1' and member_id='m3'`))[0].user_id, S.b.id, '算在正式帳號上');
+  await b.p.goto('about:blank'); await b.p.goto(LINK); await b.see('你已經在這趟旅程裡', 9000); assert.equal(await b.p.$('dialog[open]'), null);
 });
 test('邀請碼失效會說明；網址亂填不會當掉', async () => {
-  const c = await P.open('丁', B, URL_ + '#join=NOPE99'); await c.see('旅伴邀請你'); await c.tap('免註冊，直接加入'); await c.see('這個邀請碼已經失效', 9000);
-  const d = await P.open('戊', B, URL_ + '#join=<img src=x>'); await d.see('登入'); assert.doesNotMatch(await d.app(), /旅伴邀請你/);
+  const c = await P.open('丁', B, URL_ + '?join=NOPE99'); await c.see('這個邀請碼已經失效', 9000);
+  const d = await P.open('戊', B, URL_ + '?join=%3Cimg%20src=x%3E'); await d.see('登入'); assert.doesNotMatch(await d.app(), /旅伴邀請你/);
+});
+test('點連結時剛好連不上：留著邀請，再按一次就能加入', async () => {
+  const f = await P.open('己', B, 'about:blank'); await f.p.setRequestInterception(true); let cut = true; f.p.on('request', r => cut && r.url().includes('/auth/v1/signup') ? r.abort() : r.continue());
+  await f.p.goto(LINK); await f.see('旅伴邀請你', 9000); await f.see('連不上網路'); assert.doesNotMatch(await f.app(), /JOIN77/); cut = false; await f.tap('免註冊，直接加入'); await f.see('加入「四人旅行」', 9000);
+});
+test('手機裡存著舊版的人點連結：自動換成新版並接著加入，不會停在登入畫面', async () => {
+  const src = f => fs.readFileSync(new URL('../v2/' + f, import.meta.url), 'utf8'); S.override['sw.js'] = src('sw.js') + '\n// 舊版'; S.override['app.js'] = src('app.js').replace('const grab = () => {', 'const grab = () => { return false;').replaceAll('&join=', '#join=');
+  const o = await P.open('舊版', B, URL_); await o.see('登入'); await o.p.evaluate(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50)); }); S.override = {};
+  await o.p.goto(LINK); await o.see('加入「四人旅行」', 15000); await wait(4000); await o.see('加入「四人旅行」'); 
 });
 test('整段測試沒有程式錯誤', () => assert.deepEqual(errs, []));

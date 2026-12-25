@@ -4,8 +4,10 @@ const FILES = ['./', 'app.css', 'app.js', 'api.js', 'config.js', 'core.js', 'dat
 const APP = 'trip-v2-app', FONT = 'trip-v2-font', PHOTO = 'trip-v2-photo', TILE = 'trip-v2-tile', MAX = 300;   // TILE：看過的地圖留在手機裡，沒網路也看得到
 const fresh = () => Promise.all(FILES.map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status); return [f, r]; }));
 const save = async a => { const c = await caches.open(APP); for (const [f, r] of a) await c.put(f, r); };
-self.addEventListener('install', e => e.waitUntil(fresh().then(save).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// 手機裡存著看不懂邀請連結的舊版時，換好新版就幫他重開那個連結，不會停在舊的登入畫面
+let old = false; const stale = async () => { const r = await (await caches.open(APP)).match('app.js'); old = !!r && !(await r.text()).includes('&join='); };
+self.addEventListener('install', e => e.waitUntil(stale().then(fresh).then(save).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim().then(async () => { if (old) for (const w of await self.clients.matchAll({ type: 'window' })) if (/[?&]join=/.test(w.url)) w.navigate(w.url).catch(() => {}); })));   // 不能等它：重開的網頁要等這裡結束才拿得到檔案
 // 全部下載成功才替換，避免新舊程式混在一起
 async function check() {
   const c = await caches.open(APP), a = await fresh(); let diff = false;

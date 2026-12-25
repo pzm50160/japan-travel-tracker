@@ -128,7 +128,7 @@ function myBal(t) {
 }
 const mine = t => { const b = myBal(t); return b.v && t.members.length > 1 ? `<button class="card bal strip ${b.c}" data-a="goSplit">${av(me())}<span class="g">${b.t}</span><b class="num">${nt(b.v)}</b><span aria-hidden="true">›</span></button>` : ''; };
 // openExternalBrowser 是 LINE 官方參數：從 LINE 點開時用手機的瀏覽器，免註冊的身分才不會留在 LINE 裡面
-const link = () => location.origin + location.pathname + '?openExternalBrowser=1#join=' + encodeURIComponent(T().code);
+const link = () => location.origin + location.pathname + '?openExternalBrowser=1&join=' + encodeURIComponent(T().code);
 
 /* ── 各頁 ── */
 const V = {
@@ -229,7 +229,7 @@ const V = {
     const t = T(), g = guest(), c = CUR[t.cur]?.[0] || t.cur; return back('旅程與成員') + `${t.archived ? '<section class="card pad" style="background:var(--sky-l)">這趟旅程已封存，只能查看。</section>' : ''}<section class="card pad"><div class="li"><div class="g">${esc(t.name)}<small>${range(t.start, t.end)}，共 ${t.days.length} 天</small></div></div>${t.cur === 'TWD' ? '' : `<div class="li"><div class="g">1 ${c} ＝ ${t.rate} 台幣<small>新帳目用這個匯率，改了不影響舊帳</small></div></div>`}<div class="li"><div class="g">預算<small>${fmt(t.budget, t.cur)}${t.cur === 'TWD' ? '' : '，約 ' + nt(t.budget * t.rate)}</small></div></div>${g || t.archived ? '' : '<button class="btn wide" data-a="tripEdit" style="margin-top:10px">修改旅程</button>'}</section>
       ${t.cur === 'TWD' ? '' : `<section><h2>主要顯示的貨幣</h2>${seg('main', mainCur(), [['TWD', '台幣'], [t.cur, c]])}</section>`}
       <section><h2>旅伴 ${add('mem', '＋ 新增')}</h2><div class="card pad">${t.members.map(m => `<div class="li">${face(m)}<div class="g">${esc(m.n)}${m.id === t.me ? '（我）' : ''}</div>${ro() ? '' : `<button class="btn sm" data-a="mem" data-id="${esc(m.id)}" aria-label="${m.id === t.me ? '換頭像，' : ''}修改 ${esc(m.n)}">${m.id === t.me ? '換頭像' : '修改'}</button>`}</div>`).join('')}</div></section>
-      <section class="card pad" style="background:var(--yellow-l)"><p>邀請碼，傳給旅伴就能加入</p><div class="row" style="align-items:center;justify-content:space-between"><b style="font-size:28px">${esc(t.code)}</b><span class="row"><button class="btn" data-a="copy" data-v="${esc(t.code)}">複製</button>${navigator.share ? '<button class="btn" data-a="share">傳給旅伴</button>' : ''}</span></div><button class="btn wide y" style="margin-top:10px" data-a="copy" data-v="${esc(link())}" data-m="邀請連結已複製，貼到 LINE 給旅伴">複製邀請連結</button><p class="soft" style="margin-top:6px">旅伴點開連結就能加入，不用註冊，也不用自己打邀請碼</p></section>
+      <section class="card pad" style="background:var(--yellow-l)"><h2 style="margin-top:0">邀請旅伴</h2><p class="soft">旅伴點開連結，選自己是誰就加入了。不用註冊，也不用打邀請碼。</p><div style="display:grid;gap:10px;margin:12px 0">${navigator.share ? '<button class="btn main" data-a="share">傳給旅伴</button>' : ''}<button class="btn ${navigator.share ? '' : 'main'}" data-a="copy" data-v="${esc(link())}" data-m="邀請連結已複製，貼到 LINE 給旅伴">複製邀請連結</button></div><p class="soft">萬一連結打不開，也可以輸入邀請碼 <b>${esc(t.code)}</b></p></section>
       <section><h2>其他</h2><div class="row"><button class="btn sm" data-a="export">下載行程檔</button>${g ? '' : `<button class="btn sm" data-a="archive">${t.archived ? '解除封存' : '封存旅程'}</button>`}<button class="btn sm" data-a="leave">從我的清單移除</button></div></section>`;
   },
   trips() {
@@ -237,7 +237,7 @@ const V = {
     const st = t => { const d = today(), a = t.start_date, b = t.end_date; if (t.archived) return ['已封存', 'sky-l']; if (!a || !b) return null; const n = diffDay(d, a); return d > b ? ['已結束', 'sky-l'] : n <= 0 ? [`旅行中・第 ${1 - n} 天`, 'coral'] : [n === 1 ? '明天出發' : `還有 ${n} 天`, 'yellow']; };
     const row = ({ trip: t }) => `<button class="card tr${t.id === sync.id ? ' on' : ''}" data-a="pick" data-id="${esc(t.id)}">${(x => x ? `<span class="tag" style="background:var(--${x[1]})">${x[0]}</span>` : '')(st(t))}<span style="font-size:20px">${esc(t.name)}</span><br><span class="soft num">${t.start_date && t.end_date ? range(t.start_date, t.end_date) : ''}</span></button>`;
     return `<h1 style="margin-bottom:14px">我的旅程</h1>${list.length > 5 ? `<input type="search" id="tq" placeholder="搜尋旅程" aria-label="搜尋旅程" value="${esc(U.tq)}"><div style="height:14px"></div>` : ''}<div id="tl">${a.map(row).join('') || (listState === 'load' ? '<p class="soft">載入中</p>' : listState === 'net' && !list.length ? '<div class="empty"><p>現在連不上網路</p><button class="btn" data-a="reload">再試一次</button></div>' : `<div class="empty" style="margin-bottom:14px">${q ? '找不到符合的旅程' : '還沒有旅程'}</div>`)}${z.length ? fold('arch', `已封存（${z.length}）`, 'sky-l', `<div>${z.map(row).join('')}</div>`, !!q) : ''}</div>
-      <section style="display:grid;gap:10px;margin-top:18px">${guest() ? '' : '<button class="btn main" data-a="newTrip">＋ 建立新旅程</button>'}<button class="btn ${guest() ? 'main' : ''}" data-a="join">用邀請碼加入</button></section>
+      <section style="display:grid;gap:10px;margin-top:18px">${guest() ? '' : '<button class="btn main" data-a="newTrip">＋ 建立新旅程</button>'}${U.inv && !list.length ? '<button class="btn main" data-a="reJoin">加入旅伴的旅程</button>' : ''}<button class="btn ${guest() && !(U.inv && !list.length) ? 'main' : ''}" data-a="join">用邀請碼加入</button></section>
       <section class="card pad">${guest() ? '<p>免註冊模式</p><p class="soft">這個身分只存在這支手機，清除瀏覽器資料就找不回來。設定信箱和密碼可以保留，旅程不會不見。</p><div class="row" style="margin-top:10px"><button class="btn y" data-a="upgrade">改成正式帳號</button><button class="btn" data-a="logout">登出</button></div>' : `<p class="soft">目前登入</p><p style="overflow-wrap:anywhere">${esc(user.email)}</p><div class="row" style="margin-top:10px"><button class="btn" data-a="pw">修改密碼</button><button class="btn" data-a="logout">登出</button></div>`}</section>`;
   }
 };
@@ -255,21 +255,27 @@ function expList() {
 }
 
 /* ── 邀請連結 ── */
-const grab = () => { const c = /^#join=([\w-]{3,20})$/.exec(location.hash)?.[1]; if (c) { ls('invite', c.toUpperCase()); history.replaceState(null, '', location.pathname); } return !!c; };
+// 新連結把邀請碼放在 ?join=，轉開瀏覽器時才不會掉；以前傳出去的 #join= 照樣能用
+const grab = () => { const c = /^[\w-]{3,20}$/.exec(new URLSearchParams(location.search).get('join') || /^#join=(.*)$/.exec(location.hash)?.[1] || '')?.[0]; if (c) { ls('invite', c.toUpperCase()); history.replaceState(null, '', location.pathname); } return !!c; };
+// 沒登入的人點連結：直接用免註冊的身分進去選名字，不停在登入畫面
+async function direct() {
+  U.going = true; render(1); const { error } = await sb.auth.signInAnonymously().catch(error => ({ error })); if (error) { U.going = false; render(1); authMsg(authZh(error.message)); }
+}
 async function invited() {
   const code = ls('invite'); if (!code || !user) return; ls('invite', null);
   try {
-    const [t, l] = await Promise.all([api.preview(code), api.list()]); if (!t) return toast('這個邀請碼已經失效，請旅伴重新傳一次');
+    const [t, l] = await Promise.all([api.preview(code), api.list()]); U.going = false; render(1); if (!t) return toast('這個邀請碼已經失效，請旅伴重新傳一次');
     if (l.some(x => x.trip.id === t.id)) { if (sync.id !== t.id) await openTrip(t.id); location.hash = 'today'; render(1); return toast('你已經在這趟旅程裡'); }
-    sheet('join', { code, ...picked(t) });
-  } catch { ls('invite', code); toast('現在連不上網路，連上後會再問你要不要加入'); }
+    U.inv = code; render(); sheet('join', { code, fresh: guest() && !l.length, ...picked(t) });
+  } catch { U.going = false; render(1); ls('invite', code); toast('現在連不上網路，連上後會再問你要不要加入'); }
 }
 const picked = t => ({ trip: t, pick: t.members.length ? '' : 'new', name: '', emoji: EMOJIS[0] });
 
 /* ── 登入畫面 ── */
 function authView() {
   const m = U.auth, f = (l, k, t, x) => `<label class="f"><span>${l}</span><input id="a-${k}" type="${t}" ${x}></label>`;
-  const inv = ls('invite'); return `<div class="hero card" style="margin-bottom:20px"><button type="button" class="live" data-a="honk" aria-label="風景，點一下打招呼">${SC.draw({ ...SC.sceneOf({ when: new Date(), tz: -new Date().getTimezoneOffset() }), ride: 'plane' })}</button><div class="pad"><h1>旅遊記帳</h1><p>行程、記帳、分攤都在這裡</p></div></div>${inv ? `<section class="card pad" style="background:var(--coral-l)"><h2>旅伴邀請你一起旅行</h2><p>邀請碼 ${esc(inv)}</p><button type="button" class="btn main wide" style="margin:12px 0 8px" data-a="guest">免註冊，直接加入</button><p class="soft">已經有帳號的話，在下面登入就會自動加入</p></section>` : ''}<form id="authForm" novalidate><h2>${{ in: '登入', up: '註冊新帳號', forgot: '忘記密碼' }[m]}</h2>${f('信箱', 'email', 'email', 'autocomplete="email" inputmode="email"')}${m === 'forgot' ? '' : f(m === 'up' ? '密碼（至少 6 個字）' : '密碼', 'pw', 'password', `autocomplete="${m === 'up' ? 'new' : 'current'}-password"`)}<div id="authMsg"></div><button class="btn main wide">${{ in: '登入', up: '註冊', forgot: '寄送重設密碼信' }[m]}</button></form>
+  const inv = ls('invite'), hero = `<div class="hero card" style="margin-bottom:20px"><button type="button" class="live" data-a="honk" aria-label="風景，點一下打招呼">${SC.draw({ ...SC.sceneOf({ when: new Date(), tz: -new Date().getTimezoneOffset() }), ride: 'plane' })}</button><div class="pad"><h1>旅遊記帳</h1><p>行程、記帳、分攤都在這裡</p></div></div>`; if (U.going) return hero + '<section class="card pad" style="background:var(--coral-l)" role="status"><h2>正在打開旅伴的旅程…</h2></section>';
+  return hero + `${inv ? `<section class="card pad" style="background:var(--coral-l)"><h2>旅伴邀請你一起旅行</h2><button type="button" class="btn main wide" style="margin:12px 0 8px" data-a="guest">免註冊，直接加入</button><p class="soft">已經有帳號的話，在下面登入就會自動加入</p></section>` : ''}<form id="authForm" novalidate><h2>${{ in: '登入', up: '註冊新帳號', forgot: '忘記密碼' }[m]}</h2>${f('信箱', 'email', 'email', 'autocomplete="email" inputmode="email"')}${m === 'forgot' ? '' : f(m === 'up' ? '密碼（至少 6 個字）' : '密碼', 'pw', 'password', `autocomplete="${m === 'up' ? 'new' : 'current'}-password"`)}<div id="authMsg"></div><button class="btn main wide">${{ in: '登入', up: '註冊', forgot: '寄送重設密碼信' }[m]}</button></form>
     <div class="row" style="justify-content:center;margin:14px 0 24px">${[['in', '登入'], ['up', '註冊'], ['forgot', '忘記密碼']].filter(x => x[0] !== m).map(([k, v]) => `<button class="btn sm" data-a="authMode" data-v="${k}">${v}</button>`).join('')}</div>${m === 'in' && !inv ? '<div class="empty"><p>只是要加入朋友的旅程？</p><button class="btn y" data-a="guest">免註冊，用邀請碼加入</button></div>' : ''}`;
 }
 const authMsg = (t, ok) => { $('#authMsg').innerHTML = `<p class="err" role="alert" ${ok ? 'style="background:var(--green-l)"' : ''}>${esc(t)}</p>`; };
@@ -284,7 +290,7 @@ let held = 0, owed = 0; const letGo = () => { held = 0; if (owed) { clearTimeout
 addEventListener('pointerdown', () => { held = Date.now(); }, true); addEventListener('pointercancel', letGo, true); addEventListener('click', letGo, true); addEventListener('pointerup', () => setTimeout(letGo, 80), true);
 function render(top) {
   if (dragging) return; if (!top && held && Date.now() - held < 2000) { owed ||= setTimeout(() => { owed = held = 0; render(); }, 2000); return; } cache = null;
-  document.body.classList.toggle('out', !user); if (!user) { $('#app').innerHTML = lastHtml = authView(); keepMoving(); $('#offBar').innerHTML = ''; return; }
+  document.body.classList.toggle('out', !user || !!U.going); if (!user || U.going) { $('#app').innerHTML = lastHtml = authView(); keepMoving(); $('#offBar').innerHTML = ''; return; }
   const v = view(), n = sync.pending(), bad = sync.failed.length;
   $('#tripBtn').textContent = has() ? T().name : '旅遊記帳';
   $('#net').className = 'net' + (bad || !sync.online ? ' off' : n ? ' wait' : ''); $('#net').innerHTML = `<i></i>${bad ? bad + ' 筆沒存進去' : !sync.online ? '離線' : n ? '上傳中' : '已同步'}`;
@@ -356,7 +362,7 @@ const SH = {
   tripEdit: d => ['修改旅程', field('旅程名稱', 'name', d.name) + `<div class="two">${field('出發', 'start', d.start, 'date')}${field('回來', 'end', d.end, 'date')}</div><label class="ck" style="margin:-8px 0 12px;border:0"><input type="checkbox" data-mv ${d.mv ? 'checked' : ''}><span style="text-decoration:none">行程一起移到新的日期<small>改期時用：行程、住宿、航班跟著出發日平移，已記的帳不動</small></span></label><span class="lab">當地貨幣</span>${chips('cur', curs(), d.cur)}` + (d.cur === 'TWD' ? '' : field(`1 ${CUR[d.cur]?.[0] || d.cur}等於多少台幣`, 'rate', d.rate, 'number', 'step="any" inputmode="decimal"') + fxBtn + '<p class="soft" style="margin:-8px 0 14px">只影響之後新增的帳，已記的帳維持當時匯率。</p>') + field(`預算（${CUR[d.cur]?.[0] || d.cur}）`, 'budget', d.budget, 'number', 'inputmode="numeric"'), '儲存'],
   join(d) {
     if (!d.trip) return ['加入旅程', field('邀請碼', 'code', d.code, 'text', 'autocapitalize="characters" autocomplete="off" style="font-size:26px;letter-spacing:3px;text-transform:uppercase"'), '查詢'];
-    return ['加入「' + d.trip.name + '」', `<p class="soft">${d.trip.start_date && d.trip.end_date ? range(d.trip.start_date, d.trip.end_date) : ''}</p><span class="lab" style="margin-top:12px">你是哪一位？</span>${chips('pick', [...d.trip.members.map(m => who({ id: m.id, n: m.name, e: m.emoji, a: m.avatar_url })), ['new', '＋ 都不是，新增我']], d.pick)}${d.pick === 'new' ? field('你的名字', 'name', d.name) + avatarPick(d, 'emoji') : ''}`, '加入'];
+    return ['加入「' + d.trip.name + '」', `<p class="soft">${d.trip.start_date && d.trip.end_date ? range(d.trip.start_date, d.trip.end_date) : ''}</p><span class="lab" style="margin-top:12px">你是哪一位？</span>${chips('pick', [...d.trip.members.map(m => who({ id: m.id, n: m.name, e: m.emoji, a: m.avatar_url })), ['new', '＋ 都不是，新增我']], d.pick)}${d.pick === 'new' ? field('你的名字', 'name', d.name) + avatarPick(d, 'emoji') : ''}${d.fresh ? '<p class="soft" style="margin:18px 0 10px">已經有帳號？ <button type="button" class="btn sm" data-a="haveAcct">改用帳號登入</button></p>' : ''}`, '加入'];
   },
   mem(d) {
     const mine = d.id && d.id === T().me;
@@ -533,14 +539,15 @@ const A = {
   tripEdit() { const { name, start, end, rate, budget, cur } = T(); sheet('tripEdit', { name, start, end, rate, budget, cur }); }, archive() { const v = !T().archived; if (!v) return act(t => { t.archived = false; }, '已解除封存', 1); sure('封存旅程', '封存後只能查看，帳目和行程都會保留，之後可以解除。', '封存', () => act(t => { t.archived = true; }, '旅程已封存', 1)); },
   leave: () => sure('從我的清單移除', '只會從你的帳號移除，旅程和帳目都還在，之後可以用邀請碼重新加入。', '移除', async () => { if (!navigator.onLine) return fail('需要網路才能移除'); await sync.sync(); if (sync.pending()) return fail('還有修改沒上傳，請先連線同步'); const id = sync.id; await api.leave(id); await store.del('b:' + id); unwatch?.(); sync.id = null; sync.base = null; await store.del('cur'); await loadList(); location.hash = 'trips'; return true; }),
   export() { const t = T(), docs = C.copyDocs(t, t.start, t.end, 1), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, name: t.name, start: t.start, end: t.end, currency: t.cur, rate: t.rate, budget: t.budget, docs })], { type: 'application/json' })); a.download = t.name.replace(/[\\/:*?"<>|]/g, '') + '.json'; a.click(); toast('行程檔不含帳目，可以拿來建立下一趟旅程'); },
-  share: () => navigator.share({ title: T().name, text: `一起加入「${T().name}」，點開就能看行程和記帳：\n${link()}\n（邀請碼：${T().code}）` }).catch(() => {}),
+  share: () => navigator.share({ title: T().name, text: `一起加入「${T().name}」，點開連結、選自己是誰就能加入，不用註冊：\n${link()}` }).catch(() => {}),
   goSplit() { U.money = 'split'; location.hash = 'money'; }, invite: () => navigator.share ? A.share() : A.copy({ v: link(), m: '邀請連結已複製，貼到 LINE 給旅伴' }),
   trips() { location.hash = 'trips'; loadList(); }, async pick(b) { await openTrip(b.id); location.hash = 'today'; render(1); }, reload: () => loadList(),
   newTrip() { if (!navigator.onLine) return toast('建立旅程需要網路'); const s = addDay(today(), 30); sheet('newTrip', { from: '', name: '', start: s, end: addDay(s, 4), cur: 'JPY', rate: CUR.JPY[2], main: 'TWD', budget: '', me: has() ? M(me()).n : '', emoji: has() && EMOJIS.includes(M(me()).e) ? M(me()).e : EMOJIS[0] }); }, join: () => navigator.onLine ? sheet('join', { code: '' }) : toast('加入旅程需要網路'),
   authMode(b) { U.auth = b.v; render(); }, async guest() { const { error } = await sb.auth.signInAnonymously(); if (error) authMsg(authZh(error.message)); else if (!ls('invite')) setTimeout(() => sheet('join', { code: '' }), 400); },
+  reJoin() { ls('invite', U.inv); invited(); }, async haveAcct() { ls('invite', U.d.code); unwatch?.(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); },
   pw: () => navigator.onLine ? sheet('pw', { old: '', pw: '', pw2: '' }) : toast('修改密碼需要網路'),
   upgrade: () => sheet('one', { title: '改成正式帳號', html: '<label class="f"><span>信箱</span><input data-f="mail" type="email" autocomplete="email"></label>', mail: '', label: '密碼（至少 6 個字）', v: '', type: 'password', x: 'autocomplete="new-password"', btn: '設定', async fn(v) { if (!U.d.mail.trim() || v.length < 6) return fail('請填信箱，密碼至少 6 個字'); const { error } = await sb.auth.updateUser({ email: U.d.mail.trim(), password: v }); if (error) return fail(authZh(error.message)); toast('已寄出確認信，點了信裡的連結就完成'); return true; } }),
-  logout() { const n = sync.pending(); sure('登出', n ? `還有 ${n} 項修改沒有上傳，登出會不見。請先連上網路再登出。` : guest() ? '免註冊的身分登出後就找不回來，要重新用邀請碼加入。' : '手機裡的離線資料會清除，重新登入就會再下載。票券夾只存在這支手機，登出就不見了。', n ? '仍要登出' : '登出', async () => { unwatch?.(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); return true; }); },
+  logout() { const n = sync.pending(); sure('登出', n ? `還有 ${n} 項修改沒有上傳，登出會不見。請先連上網路再登出。` : guest() ? '免註冊的身分登出後就找不回來，要請旅伴再傳一次邀請連結。' : '手機裡的離線資料會清除，重新登入就會再下載。票券夾只存在這支手機，登出就不見了。', n ? '仍要登出' : '登出', async () => { unwatch?.(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); return true; }); },
   net: () => sheet('net'), async retry() { close(); await sync.retry(); toast(sync.failed.length ? '仍然沒有存進去' : '都存進去了'); }, async discard() { await sync.discard(); close(); toast('已放棄'); }, async syncNow() { close(); await sync.sync(); if (tip.hidden) toast(sync.online ? '已同步' : '連不上網路'); },
   close: leave, undo() { const f = U.undo; tip.hidden = true; f?.(); }, async copy(b) { try { await navigator.clipboard.writeText(b.v); toast(b.m || '已複製 ' + b.v); } catch { toast('無法自動複製，請長按文字：' + b.v); } },
   ui(b) { if (b.k === 'main') ls('tripCurrency_' + T().id, b.v); else if (b.k === 'theme') { ls('theme', b.v); setTheme(); } else U[b.k] = b.v; if (b.k === 'by') U.sort = null; render(); },
@@ -607,7 +614,7 @@ document.addEventListener('pointermove', e => {
 }); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, e => pts.delete(e.pointerId));
 // 電腦上可以把收據照片拖進「記一筆」
 document.addEventListener('dragover', e => { if (U.sheet === 'exp') e.preventDefault(); }); document.addEventListener('drop', async e => { if (U.sheet !== 'exp') return; e.preventDefault(); const f = [...e.dataTransfer.files].find(x => x.type.startsWith('image/')); if (f && !U.d.id) try { await FILES.scan(f); } catch (x) { toast('這個檔案讀不出來：' + x.message); } });
-addEventListener('hashchange', () => { if (grab()) { if (user) invited(); else render(1); return; } if (dlg.open) { keepDraft(); close(); } U.sort = null; if (view() === 'game') loadOldGame(); if (view() === 'trips') loadList(); if (view() === 'ticket') loadTickets(); render(1); });
+addEventListener('hashchange', () => { if (grab()) { if (user) invited(); else direct(); return; } if (dlg.open) { keepDraft(); close(); } U.sort = null; if (view() === 'game') loadOldGame(); if (view() === 'trips') loadList(); if (view() === 'ticket') loadTickets(); render(1); });
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG' && !e.target.closest('#dlg')) e.target.replaceWith(Object.assign(document.createElement('small'), { textContent: '照片' })); }, true);
 addEventListener('unhandledrejection', e => { console.error(e.reason); toast('發生問題：' + (e.reason?.message || e.reason)); });
 
@@ -912,7 +919,7 @@ addEventListener('online', () => { lastHtml = ''; awake(); invited(); }); addEve
 let starting = null;
 async function enter(u) {
   if (user?.id === u.id && sync) { user = u; return; } if (starting === u.id) return; starting = u.id; store = makeStore(u.id);
-  try { await store.keys(); } catch { toast('這個瀏覽器不允許儲存資料（可能是無痕模式），請換一般視窗開啟'); starting = null; return; }
+  try { await store.keys(); } catch { toast('這個瀏覽器不允許儲存資料（可能是無痕模式），請換一般視窗開啟'); starting = null; U.going = false; return; }
   api = makeApi(store, u); sync = new Sync({ api, store, onChange: () => render(), lock: navigator.locks ? f => navigator.locks.request('sync-' + u.id, f) : null }); sync.onNews = a => { if (tip.hidden && document.visibilityState === 'visible') toast(a.length === 1 ? `${T().members.find(m => m.id === a[0].created_by)?.n || '旅伴'}記了「${a[0].name}」` : `旅伴新增了 ${a.length} 筆花費`); }; await sync.init(); user = u; list = [];
   for (const k of await store.keys()) if (k.startsWith('p:')) { const b = await store.get(k); if (b) LOCAL.set(photoUrl(k.slice(2)), URL.createObjectURL(b)); }
   upack = await store.get('upack') || {}; if (!sync.queue.some(o => o.t === 'upack')) api.userPack().then(d => { if (d) { upack = d; store.put('upack', d); render(); } }).catch(() => {});
@@ -923,7 +930,7 @@ sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {   // 不能在這個回�
   if (ev === 'SIGNED_OUT') leaveApp(); else if (s?.user) enter(s.user);
   if (ev === 'PASSWORD_RECOVERY') sheet('one', { title: '設定新密碼', label: '新密碼（至少 6 個字）', v: '', type: 'password', x: 'autocomplete="new-password"', btn: '儲存', async fn(v) { if (v.length < 6) return fail('密碼至少 6 個字'); const { error } = await sb.auth.updateUser({ password: v }); if (error) return fail(authZh(error.message)); toast('密碼已更新'); return true; } });
 }, 0));
-grab(); const u0 = savedUser(); if (u0) enter(u0); else render(1);   // 先用手機裡記住的登入資料，沒網路也能打開
+const came = grab(), u0 = savedUser(); if (u0) enter(u0); else if (came) direct(); else render(1);   // 先用手機裡記住的登入資料，沒網路也能打開
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { const ask = () => navigator.onLine && r.active.postMessage('check'); setTimeout(ask, 3000); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && ask()); }).catch(e => console.warn(e));
