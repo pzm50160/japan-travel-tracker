@@ -7,7 +7,7 @@ import * as SC from './scene.js';
 import * as CD from './cards.js';
 import { art as sightArt } from './place.js';
 import * as FM from './film.js';
-import { openMap, DAYC, rideOf, preload } from './map.js';
+import * as BK from './backup.js'; import { openMap, DAYC, rideOf, preload } from './map.js';
 import { CATS, PAYS, EMOJIS, TRANSPORT, PHRASES, SPEAK, CONTACTS, PACK_BASE, PACK_COLD, PACK_COOL, PACK_WARM, PACK_HOT, PACK_WATER, COUNTRY, LIVE } from './data.js';
 import { sb, savedUser, makeStore, makeApi, photoUrl, flags, zh } from './api.js';
 import { Sync } from './sync.js';
@@ -196,7 +196,7 @@ const V = {
     const t = T(), a = t.todo.flatMap(g => g.items), p = packGroups().flatMap(x => x[1]), st = packDoc(t).st;
     const L = { 準備: [['todo', '待辦清單', '全員同步・' + (a.length ? `完成 ${a.filter(i => i.done).length} / ${a.length}` : '還沒有項目')], ['pack', '行李清單', `只有自己看得到・準備好 ${p.filter(i => st[i.name] === 'check').length} / ${p.filter(i => st[i.name] !== 'skip').length}`], ['wish', '想去清單', t.wish.length ? `一起投票決定・${t.wish.length} 個地方` : '想去的地方先丟進來，一起投票決定'], ['ticket', '票券夾', '機票、門票截圖，只存在這支手機'], ['save', '離線存起來', '把地圖和照片先存進手機，沒網路也看得到']],
       旅途中: [['now', '當地現況', '即時畫面、逐時天氣、開車提醒'], ['map', '旅程地圖', '每一站標在地圖上，還能播放整趟路線'], ['find', '搜尋', '行程、地點、帳目、待辦一次找'], ['phrases', '會話卡', '點一下放大給對方看'], ['sos', '緊急聯絡', '報警、救護、道路救援'], ['local', '當地資料', '必吃、活動、伴手禮、規定'], ...(t.cur === 'TWD' ? [] : [['conv', '匯率換算', `1 ${CUR[t.cur]?.[0] || t.cur} ＝ ${t.rate} 台幣`]])],
-      紀錄: [['stamp', '集章冊', (p => p.all ? `每到一個景點蓋一個章・${p.got} / ${p.all}` : '每到一個景點蓋一個章')(ST.progress(t))], ['film', '旅行影片', '自動剪成有配樂的影片，傳給大家'], ['memoir', '回憶錄', '日記、照片、海報、存成 PDF'], ['game', '牌局計分', `${t.games.length} 場・共 ${sum(t.games, g => g.rounds.length)} 局`]], 設定: [['info', '旅程與成員', '名稱、日期、匯率、旅伴、邀請碼'], ['look', '外觀', '淺色或深色'], ['trips', '我的旅程', '切換、建立、加入旅程，登出'], ...(guest() ? [] : [['pw', '修改密碼', '換成只有自己知道的密碼']])] };
+      紀錄: [['backup', '備份整趟旅程', '行程、帳目、日記和照片存成一個檔案'], ['stamp', '集章冊', (p => p.all ? `每到一個景點蓋一個章・${p.got} / ${p.all}` : '每到一個景點蓋一個章')(ST.progress(t))], ['film', '旅行影片', '自動剪成有配樂的影片，傳給大家'], ['memoir', '回憶錄', '日記、照片、海報、存成 PDF'], ['game', '牌局計分', `${t.games.length} 場・共 ${sum(t.games, g => g.rounds.length)} 局`]], 設定: [['info', '旅程與成員', '名稱、日期、匯率、旅伴、邀請碼'], ['look', '外觀', '淺色或深色'], ['trips', '我的旅程', '切換、建立、加入旅程，登出'], ...(guest() ? [] : [['pw', '修改密碼', '換成只有自己知道的密碼']])] };
     return `<h1 style="margin-bottom:14px">更多</h1>${Object.entries(L).map(([h, l]) => `<section><h2>${h}</h2><div class="card pad">${l.map(([k, a, b]) => `<a class="li" style="text-decoration:none;min-height:60px" href="#${k}" ${k === 'pw' ? 'data-a="pw"' : ''}>${qi(k)}<div class="g" style="font-size:18px">${a}<small>${b}</small></div><span aria-hidden="true">›</span></a>`).join('')}</div></section>`).join('')}`;
   },
   save() {
@@ -330,7 +330,7 @@ function render(top) {
     if (f === 'q' && v === 'money' && !top) $('#list').innerHTML = expList(); else if (['tq', 'fq', 'cA', 'cB'].includes(f) && !top) { /* 正在打字，不要搶焦點 */ } else { move(v); $('#app').innerHTML = html; keepMoving(); rollNums(); }
     lastHtml = html; const s = $('.days'), b = s?.querySelector('[aria-pressed=true]'); if (b) s.scrollLeft = b.offsetLeft - s.offsetLeft - 90;
   }
-  if (v === 'now') loadNow(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
+  if (v === 'now') loadNow(); if (v === 'backup') loadBackup(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
   if (top) scrollTo(0, 0);
 }
 
@@ -384,7 +384,7 @@ const SH = {
   local: d => [d.id ? '修改這一區' : '新增一區', field('標題', 'title', d.title, 'text', 'placeholder="例：必吃"') + area('內容（一行一項，用「｜」分開名稱和說明）', 'txt', d.txt, 'style="min-height:220px" placeholder="海鮮丼｜和商市場早上去"'), '儲存', d.id],
   settle: d => ['記一筆還款', `<span class="lab">誰還的</span>${chips('from', memF(), d.from)}<span class="lab">還給誰</span>${chips('to', memF(), d.to)}${field('金額（台幣）', 'amt', d.amt, 'number', 'inputmode="decimal"')}${field('日期', 'date', d.date, 'date')}`, '儲存'],
   newTrip(d) {
-    return ['建立新旅程', `<span class="lab">從哪裡開始</span>${chips('from', [['', '空白行程'], ...(has() ? [['copy', '複製「' + T().name + '」']] : []), ['file', '用行程檔']], d.from)}${d.from === 'file' ? `<label class="btn wide y" style="margin-bottom:12px">${d.file ? '已選：' + esc(d.file.name) : '選擇行程檔'}<input type="file" accept=".json,application/json" data-file="trip" hidden></label>` : d.from ? '<p class="soft" style="margin-bottom:12px">會複製行程、地點、清單和旅伴名單，日期自動往後推。帳目和牌局不會複製。</p>' : ''}
+    return ['建立新旅程', `<span class="lab">從哪裡開始</span>${chips('from', [['', '空白行程'], ...(has() ? [['copy', '複製「' + T().name + '」']] : []), ['file', '用行程檔或備份檔']], d.from)}${d.from === 'file' ? `<label class="btn wide y" style="margin-bottom:12px">${d.file ? '已選：' + esc(d.file.name) : '選擇檔案'}<input type="file" accept=".json,application/json" data-file="trip" hidden></label>` : d.from ? '<p class="soft" style="margin-bottom:12px">會複製行程、地點、清單和旅伴名單，日期自動往後推。帳目和牌局不會複製。</p>' : ''}
       ${field('旅程名稱', 'name', d.name, 'text', 'placeholder="例：首爾五日"')}<div class="two">${field('出發', 'start', d.start, 'date')}${field('回來', 'end', d.end, 'date')}</div><span class="lab">當地貨幣</span>${chips('cur', curs(), d.cur)}${d.cur === 'TWD' ? '' : field(`1 ${CUR[d.cur][0]}等於多少台幣（請改成你換到的匯率）`, 'rate', d.rate, 'number', 'step="any" inputmode="decimal"') + fxBtn + `<span class="lab">主要用哪種錢顯示</span>${chips('main', [['TWD', '台幣'], ['loc', CUR[d.cur][0]]], d.main)}`}${field(`預算（${CUR[d.cur][0]}，可以不填）`, 'budget', d.budget, 'number', 'inputmode="numeric"')}${field('你的名字', 'me', d.me)}${avatarPick(d, 'emoji')}`, '建立'];
   },
   tripEdit: d => ['修改旅程', field('旅程名稱', 'name', d.name) + `<div class="two">${field('出發', 'start', d.start, 'date')}${field('回來', 'end', d.end, 'date')}</div><label class="ck" style="margin:-8px 0 12px;border:0"><input type="checkbox" data-mv ${d.mv ? 'checked' : ''}><span style="text-decoration:none">行程一起移到新的日期<small>改期時用：行程、住宿、航班跟著出發日平移，已記的帳不動</small></span></label><span class="lab">當地貨幣</span>${chips('cur', curs(), d.cur)}` + (d.cur === 'TWD' ? '' : field(`1 ${CUR[d.cur]?.[0] || d.cur}等於多少台幣`, 'rate', d.rate, 'number', 'step="any" inputmode="decimal"') + fxBtn + '<p class="soft" style="margin:-8px 0 14px">只影響之後新增的帳，已記的帳維持當時匯率。</p>') + field(`預算（${CUR[d.cur]?.[0] || d.cur}）`, 'budget', d.budget, 'number', 'inputmode="numeric"'), '儲存'],
@@ -438,12 +438,13 @@ async function shrink(file, w, h, q) {   // 縮小再存：上傳快、省空間
   return new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('照片轉檔失敗')), 'image/jpeg', q));
 }
 async function keepPhoto(blob, folder) { const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`, url = photoUrl(path); await store.put('p:' + path, blob); LOCAL.set(url, URL.createObjectURL(blob)); return { url, send: () => sync.push([{ t: 'photo', a: 'up', id: path }]) }; }
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
 const FILES = {
   async exp(f) { U.d.blob = await shrink(f, 1568, 1568, .72); sheet(); },
   async scan(f) { const blob = await shrink(f, 1568, 1568, .72); U.sheet = 'scan'; U.d = { blob }; scan(); },
   async mem(f) { const back = [U.sheet, U.d], b = await createImageBitmap(f, { imageOrientation: 'from-image' }); const all = Math.min(b.width, b.height) / Math.hypot(b.width, b.height); sheet('crop', { b, x: 0, y: 0, z: 1, all, min: Math.min(.3, all), back }); drawCrop(); },
   async cover(f) { const p = await keepPhoto(await shrink(f, 1200, 675, .85), 'covers'); if (await act(t => { t.covers = [p.url, ...(t.covers || []).slice(1)]; }, '封面已更新')) { p.send(); if (dlg.open && U.sheet === 'cover') close(); } },
-  async trip(f) { const j = JSON.parse(await f.text()); if (!Array.isArray(j.docs) || !j.start || !j.end) return toast('這不是行程檔'); Object.assign(U.d, { file: { name: f.name, ...j }, name: U.d.name || j.name || '', start: j.start, end: j.end, cur: CUR[j.currency] ? j.currency : U.d.cur, rate: j.rate || CUR[j.currency]?.[2] || U.d.rate, budget: j.budget || U.d.budget }); U.d.file.name = f.name; sheet(); }
+  async trip(f) { const j = JSON.parse(await f.text()), bad = BK.check(j); if (bad) return toast(bad); if (bad === '') return sheet('restore', { f: j, pick: j.me, name: j.name + '（還原）' }); if (!Array.isArray(j.docs) || !j.start || !j.end) return toast('這不是行程檔'); Object.assign(U.d, { file: { name: f.name, ...j }, name: U.d.name || j.name || '', start: j.start, end: j.end, cur: CUR[j.currency] ? j.currency : U.d.cur, rate: j.rate || CUR[j.currency]?.[2] || U.d.rate, budget: j.budget || U.d.budget }); U.d.file.name = f.name; sheet(); }
 };
 // 頭像照片的大小：1 是剛好填滿圓框，all 是整張都看得到
 const ZMAX = 5, setZoom = z => { const d = U.d, n = Math.max(d.min, Math.min(ZMAX, z)); d.x *= n / d.z; d.y *= n / d.z; d.z = n; $('#zoom').value = n; drawCrop(); };
@@ -492,7 +493,7 @@ const SV = {
   async newTrip(d) {
     if (d.from === 'file' && !d.file) return fail('請先選擇行程檔'); if (!d.name.trim()) return fail('請填旅程名稱'); const bad = badDates(d); if (bad) return fail(bad); if (!(+d.rate > 0)) return fail('匯率要大於 0'); if (!d.me.trim()) return fail('請填你的名字');
     const id = uid('trip'), my = uid('mb'), src = d.from === 'copy' ? T() : d.from === 'file' ? C.build({ trip: { start_date: d.file.start, end_date: d.file.end, currency: d.file.currency }, doc: Object.fromEntries(d.file.docs.map(x => [x.id, x])) }) : null;
-    const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+    const code = newCode();
     const p = d.blob ? await keepPhoto(d.blob, 'avatars') : null;
     await api.create({ trip: { id, name: d.name.trim(), start_date: d.start, end_date: d.end, budget: +d.budget || 0, rate: d.cur === 'TWD' ? 1 : +d.rate, currency: d.cur, invite_code: code, ...(d.from === 'file' && /^art\/[\w-]+\.svg$/.test(d.file.cover || '') ? { cover_photos: [new URL(d.file.cover, location).href] } : {}) },
       me: { id: my, name: d.me.trim(), emoji: d.emoji, avatar_url: p ? p.url : null }, others: d.from === 'copy' ? T().members.filter(m => m.id !== T().me).map(m => ({ id: uid('mb'), name: m.n, emoji: m.e, avatar_url: m.a || null })) : [], docs: src ? C.copyDocs(src, d.start, d.end, d.from === 'file') : [] });
@@ -762,6 +763,37 @@ Object.assign(V, { now() {
   return back('當地現況') + (l.length > 1 ? `<div class="chips">${l.map(x => `<button data-a="ui" data-k="na" data-v="${esc(x)}" aria-pressed="${x === a}">${esc(x || '其他')}</button>`).join('')}</div>` : '') + `<section><h2>現場畫面 ${add('cam', '＋ 新增')}</h2>${cs.map(camCard).join('') || '<div class="empty">把當地的直播加進來，出發前就能先看雪況</div>'}<p class="row" style="margin-top:10px"><a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?${esc(new URLSearchParams({ search_query: `${a || p?.n || t.name} ${k}`, sp: 'EgJAAQ==' }))}">在 YouTube 找這裡的直播</a></p>${cs.some(c => c.v) ? '<p class="soft" style="margin-top:6px">縮圖是最近的畫面，點一下才會播放</p>' : ''}</section>` + nowWx(a, p);
 } });
 
+/* ── 備份整趟旅程、從備份還原 ── */
+async function loadBackup() { const id = sync.id; if (U.bk?.id === id) return; const s = await store.get('bk:' + id); if (sync?.id !== id || U.bk?.id === id) return; U.bk = { id, skip: [], ...s }; if (view() === 'backup') render(); }
+const saveBk = () => store.put('bk:' + U.bk.id, { skip: U.bk.skip, at: U.bk.at }), bkSkip = () => U.bk.skip.filter(k => exps().some(e => e.id === k));   // 已經刪掉的帳不用再記
+Object.assign(V, { backup() {
+  const t = T(), b = U.bk?.id === t.id ? U.bk : null, head = back('備份整趟旅程'); if (!b) return head + '<p class="soft">讀取中</p>';
+  const all = [...exps()].sort((x, y) => y.date.localeCompare(x.date) || C.byOrder(x, y)), skip = bkSkip(), nP = BK.photosOf(t, skip).length;
+  return head + `<section class="card pad"><p>把行程、帳目、還款、日記、集章、牌局、旅伴和 ${nP} 張照片存成一個檔案。以後不小心刪掉，可以用它還原成一趟新的旅程。</p><p class="soft" style="margin-top:8px">不包含票券夾（機票、門票截圖），那些請自己留好。檔案裡有帳目和照片，不要傳給不認識的人。</p>${b.at ? `<p style="margin-top:8px">上次備份：${md(b.at)}（${wd(b.at)}）</p>` : ''}</section>
+    ${b.run ? `<section class="card pad"><p id="bkMsg">${bkMsg(b.run)}</p></section>` : `<button class="btn main wide" data-a="bkGo" style="margin-bottom:18px">下載備份檔</button>`}
+    ${b.done ? `<section class="card pad" style="background:var(--green-l)"><h2 style="margin-top:0">備份好了</h2><p>${esc(b.done.name)}，${b.done.size}。電腦通常在「下載」資料夾，手機在「檔案」或「下載」裡，建議再傳到雲端硬碟留一份。</p>${b.done.miss ? `<p style="margin-top:8px">有 ${b.done.miss} 張照片沒抓到，其他都存好了。網路好的時候可以再備份一次。</p>` : ''}</section>` : ''}
+    ${all.length ? `<section><h2>要備份的帳目 <span class="tag num">${all.length - skip.length} / ${all.length} 筆</span></h2><p class="soft" style="margin-bottom:8px">測試的、不要的，取消勾選就不會放進備份。只影響備份檔，旅程裡的帳不會刪掉。</p><div class="card pad">${all.map(e => `<label class="ck"><input type="checkbox" data-bk="${esc(e.id)}" ${skip.includes(e.id) ? '' : 'checked'} ${b.run ? 'disabled' : ''}><span style="text-decoration:none;color:var(--ink)">${esc(e.name)}<small class="num">${md(e.date)}・${fmt(e.amt, e.cur)}・${esc(M(e.by).n)}付</small></span></label>`).join('')}</div></section>` : ''}`;
+} });
+const bkMsg = r => r.total ? `正在放進照片 ${r.done} / ${r.total}` : '正在整理';
+Object.assign(A, { async bkGo() {
+  const b = U.bk, t = T(), skip = bkSkip(), urls = BK.photosOf(t, skip), photos = {}, r = b.run = { done: 0, total: urls.length }; let i = 0, miss = 0; b.done = null; render();
+  const data = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
+  try {
+    await Promise.all(Array.from({ length: 4 }, async () => { while (i < urls.length) { const u = urls[i++]; try { const x = await fetch(img(u)).catch(() => null) || await caches.match(u), p = x?.ok && await x.blob(); if (!p || !/^image\//.test(p.type)) throw new Error('不是照片'); photos[u] = await data(p); } catch { miss++; } r.done++; const m = $('#bkMsg'); if (m) m.textContent = bkMsg(r); } }));
+    const name = `${t.name} 備份 ${today()}.json`, blob = new Blob([JSON.stringify(BK.make(t, { skip, photos, at: new Date().toISOString() }))], { type: 'application/json' }); download(name, blob);
+    b.at = today(); b.done = { name: cleanName(name), miss, size: blob.size > 1e6 ? (blob.size / 1e6).toFixed(1) + ' MB' : Math.ceil(blob.size / 1e3) + ' KB' }; await saveBk();
+  } catch (e) { toast('備份沒有完成：' + e.message); } finally { b.run = null; if (view() === 'backup') render(); }
+} });
+SH.restore = ({ f, pick, name }) => ['從備份還原', `<p>會建立一趟新的旅程，原本的旅程不會動到。</p><p class="soft" style="margin:6px 0 14px">${range(f.start, f.end)}・${f.mem.length} 人・${f.exp.length} 筆帳・${f.docs.filter(d => d.kind === 'item').length} 個行程・${Object.keys(f.photos || {}).length} 張照片${f.at ? `<br>${md(C.local(new Date(f.at)))} 備份的` : ''}</p>${field('旅程名稱', 'name', name)}<span class="lab">你是哪一位？</span>${chips('pick', f.mem.map(m => who({ id: m.id, n: m.name, e: m.emoji, a: m.avatar_url })), pick)}<p class="soft">還原後會有新的邀請連結，要再傳給旅伴。</p>`, '還原'];
+SV.restore = async d => {
+  const { f } = d; if (!d.name.trim()) return fail('請填旅程名稱'); if (!f.mem.some(m => m.id === d.pick)) return fail('請選你是哪一位'); if (!navigator.onLine) return fail('還原需要網路');
+  const urls = {}, up = [], base = photoUrl('');   // 雲端還在的照片直接用，不見的才從備份檔重新上傳
+  for (const [u, p] of Object.entries(f.photos || {})) { if (!/^data:image\//.test(p) || u.startsWith(base) && await fetch(u, { method: 'HEAD' }).then(r => r.ok, () => false)) continue; const k = await keepPhoto(await (await fetch(p)).blob(), 'receipts'); urls[u] = k.url; up.push(k); }
+  const id = uid('trip'), r = BK.open(f, { me: d.pick, user: user.id, uid, urls }); await api.create({ ...r, trip: { ...r.trip, id, name: d.name.trim(), invite_code: newCode() } });
+  await openTrip(id); up.forEach(k => k.send()); loadList(); location.hash = 'today'; toast('已還原成新的旅程'); return true;
+};
+document.addEventListener('change', e => { const id = e.target.dataset?.bk; if (!id || !U.bk) return; const s = bkSkip(); U.bk.skip = e.target.checked ? s.filter(x => x !== id) : [...s, id]; U.bk.done = null; saveBk(); render(); });
+
 /* ── 票券夾：只存在這支手機 ── */
 const loadTickets = async () => { const pre = `tk:${sync.id}:`, a = []; for (const k of await store.keys()) if (String(k).startsWith(pre)) { const v = await store.get(k); if (v) a.push({ k, ...v, url: URL.createObjectURL(v.blob) }); } U.tk = a.sort((x, y) => x.at - y.at); render(); };
 
@@ -871,7 +903,7 @@ Object.assign(A, {
 /* ── 活的首頁 ── */
 const ART = /\/art\/[\w-]+\.svg$/, ownCover = c => (/^https?:/.test(c || '') || LOCAL.has(c)) && !ART.test(c);   // 自己的照片（或指定要看的插畫）才照原樣顯示，其他都換成會動的風景
 // 出發前看第一天、旅途中看今天：天氣、地點、下一站怎麼去，決定風景長什麼樣子
-const QI = { now: '<rect x="2.500" y="7" width="13" height="11" rx="3" fill="#A9D2E6"/><path d="M15.500 11l6-3v9l-6-3z" fill="#F6D27A"/><circle cx="6.500" cy="11" r="1.200" fill="#F2A497"/>', map: '<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" fill="#F2A497"/><circle cx="12" cy="9" r="2.5" fill="#fff"/>', stamp: '<path d="M9 13c0-3-2-4-2-6a5 5 0 0 1 10 0c0 2-2 3-2 6z" fill="#A9D2E6"/><path d="M4 13h16v4H4z" fill="#A9D2E6"/><path d="M5 21h14"/>', film: '<rect x="3" y="5" width="18" height="14" rx="3" fill="#F6D27A"/><path d="M10 9l5 3-5 3z" fill="#fff"/>', say: '<rect x="9" y="3" width="6" height="11" rx="3" fill="#B9DAA5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+const QI = { backup: '<rect x="3" y="4" width="18" height="5" rx="1.500" fill="#F6D27A"/><path d="M5 9v11h14V9" fill="#fff"/><path d="M12 11v6M9.500 14.500L12 17l2.500-2.500"/>', now: '<rect x="2.500" y="7" width="13" height="11" rx="3" fill="#A9D2E6"/><path d="M15.500 11l6-3v9l-6-3z" fill="#F6D27A"/><circle cx="6.500" cy="11" r="1.200" fill="#F2A497"/>', map: '<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" fill="#F2A497"/><circle cx="12" cy="9" r="2.5" fill="#fff"/>', stamp: '<path d="M9 13c0-3-2-4-2-6a5 5 0 0 1 10 0c0 2-2 3-2 6z" fill="#A9D2E6"/><path d="M4 13h16v4H4z" fill="#A9D2E6"/><path d="M5 21h14"/>', film: '<rect x="3" y="5" width="18" height="14" rx="3" fill="#F6D27A"/><path d="M10 9l5 3-5 3z" fill="#fff"/>', say: '<rect x="9" y="3" width="6" height="11" rx="3" fill="#B9DAA5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   todo: '<rect x="4" y="3" width="16" height="18" rx="3" fill="#FCEFC9"/><path d="M7.500 8.500l1.500 1.500 2.500-3M7.500 15.500l1.500 1.500 2.500-3M14 9h3M14 16h3"/>', pack: '<path d="M9 7V4h6v3"/><rect x="4" y="7" width="16" height="13" rx="3" fill="#F2A497"/><path d="M9 7v13M15 7v13"/>', wish: '<path d="M12 20C5 15 3 11 4 8c1-4 6-4 8 0 2-4 7-4 8 0 1 3-1 7-8 12z" fill="#F2A497"/>', ticket: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" fill="#F6D27A"/><path d="M14 7v10" stroke-dasharray="2 2.500"/>',
   find: '<circle cx="10.500" cy="10.500" r="6.500" fill="#A9D2E6"/><path d="M15.500 15.500L21 21"/>', phrases: '<path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 5v-5H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="#B9DAA5"/><path d="M8 8.500h8M8 12h5"/>', sos: '<path d="M5 18v-5a7 7 0 0 1 14 0v5z" fill="#F2A497"/><path d="M3 21h18v-3H3zM12 3V1.500M4 6L2.500 5M20 6l1.500-1"/>', local: '<path d="M4 11h16c0 5-3 8-8 8s-8-3-8-8z" fill="#F6D27A"/><path d="M8 21h8M9 8c-1-2 1-3 0-5M14 8c-1-2 1-3 0-5"/>', conv: '<circle cx="8.500" cy="8.500" r="5.500" fill="#F6D27A"/><circle cx="15.500" cy="15.500" r="5.500" fill="#B9DAA5"/><path d="M7 7l1.500 2L10 7M8.500 9v2.500"/>',
   memoir: '<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2z" fill="#A9D2E6"/><path d="M12 6v14"/>', game: '<rect x="4" y="5" width="10" height="15" rx="2" fill="#fff" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="15" rx="2" fill="#F2A497" transform="rotate(10 15 12)"/><path d="M15 8l2.500 3.500L15 15l-2.500-3.500z" fill="#fff"/>', info: '<circle cx="8" cy="8" r="3.500" fill="#F6D27A"/><circle cx="16.500" cy="9" r="3" fill="#A9D2E6"/><path d="M2 20c0-9 12-9 12 0zM16 14c4 0 6 2 6 6h-5" />', look: '<circle cx="12" cy="12" r="8.500" fill="#fff"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="#F6D27A"/>', trips: '<path d="M3 11l18-7-6 17-4-7z" fill="#A9D2E6"/><path d="M11 14l10-10"/>', pw: '<rect x="5" y="10" width="14" height="11" rx="3" fill="#B9DAA5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>', save: '<path d="M7 18a4 4 0 0 1-.5-7.97 5 5 0 0 1 9.6-1.2A3.75 3.75 0 0 1 17 18z" fill="#A9D2E6"/><path d="M12 11.5v5M9.5 14l2.5 2.5 2.5-2.5"/>' };

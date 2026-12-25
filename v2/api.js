@@ -99,11 +99,12 @@ export const makeApi = (store, user) => ({
     const ts = one(await sb.from('trips').select(TCOLS).in('id', ut.map(u => u.trip_id)));
     return ts.map(trip => ({ trip, me: ut.find(u => u.trip_id === trip.id).member_id })).sort((a, b) => (b.trip.start_date || '').localeCompare(a.trip.start_date || ''));
   },
-  async create({ trip, me, others = [], docs = [] }) {
+  async create({ trip, me, others = [], docs = [], exps = [] }) {
     one(await sb.from('trips').insert(trip));
     one(await sb.from('user_trips').insert({ user_id: user.id, trip_id: trip.id, member_id: me.id, role: 'owner' }));   // 先認領，才有權限寫成員
     one(await sb.from('members').insert([me, ...others].map(m => ({ ...m, trip_id: trip.id }))));
     for (let i = 0; i < docs.length; i += 200) one(await sb.from('trip_docs').upsert(docs.slice(i, i + 200).map(d => ({ ...d, trip_id: trip.id }))));
+    for (let i = 0; i < exps.length; i += 200) one(await sb.from('expenses').insert(exps.slice(i, i + 200).map(e => ({ ...e, trip_id: trip.id }))));
   },
   preview: async code => one(await sb.rpc('preview_trip_by_code', { p_code: code })),
   join: async (code, member) => one(await sb.rpc('join_trip_by_code', { p_code: code, p_member_id: member })),

@@ -196,7 +196,7 @@ export function build(b) {
   return T;
 }
 // 攤平成「一項一列」，拿來比對哪些列有變
-function flat(T) {
+export function flat(T) {
   const m = new Map(), doc = (kind, { id, ...data }, owner) => m.set('doc|' + id, { kind, data: clean(data), ...(owner ? { owner } : {}) });
   m.set('trip|' + T.id, { name: T.name, start_date: T.start, end_date: T.end, budget: T.budget, rate: T.rate, currency: T.cur, archived: T.archived, cover_photos: T.covers, memoir_text: T.memoir || null });
   T.members.forEach(x => m.set('mem|' + x.id, { name: x.n, emoji: x.e, avatar_url: x.a || null }));
