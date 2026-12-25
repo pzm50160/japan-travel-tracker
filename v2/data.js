@@ -4,6 +4,7 @@ export const PAYS = ['現金', '信用卡', 'PayPay', 'Suica', 'iD'];
 export const EMOJIS = ['😊', '😎', '🧑', '👩', '👦', '👧', '🧑‍💻', '👩‍🦱', '🧔', '👱', '🙋', '🎒'];
 export const TRANSPORT = { 飛機: 'sky', 自駕: 'coral', 巴士: 'green', JR: 'yellow', 地下鐵: 'sky', 市電: 'green', 纜車: 'yellow', 計程車: 'yellow', 步行: 'paper', 專車: 'coral', 破冰船: 'sky', 導覽車: 'green' };
 // 依當地貨幣給的預設內容；沒有的國家就是空的，使用者可以自己加
+export const SPEAK = { JPY: 'ja-JP', KRW: 'ko-KR', THB: 'th-TH', CNY: 'zh-CN', HKD: 'zh-HK', USD: 'en-US', GBP: 'en-GB', AUD: 'en-AU', SGD: 'en-SG' };   // 會話卡用哪種語言唸；歐元區語言不只一種，所以不唸
 export const PHRASES = { JPY: [
   { when: '飯店、餐廳、活動報到', jp: '予約しています。', zh: '我有預約。' }, { when: '計程車', jp: 'この住所までお願いします。', zh: '請載我到這個地址。' },
   { when: '結帳', jp: 'カードは使えますか？', zh: '可以刷卡嗎？' }, { when: '餐廳', jp: 'おすすめは何ですか？', zh: '有什麼推薦的？' },

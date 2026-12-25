@@ -41,8 +41,8 @@ test('紀錄頁：搜尋、依分類、依付款人、日期收合', async () =>
   await A.tap('依分類'); await A.see('交通'); await A.shot('07分類'); await A.tap('依付款人'); await A.see('晚餐'); await A.tap('依日期');
 });
 test('拖曳排序：放開才換位置，標示手動，資料庫有存', async () => {
-  await A.tap('調整順序'); const h = await A.p.$$('.sorting'), names = await A.p.$$eval('.sorting', a => a.map(e => e.dataset.id)); await h[0].evaluate(e => e.scrollIntoView({ block: 'center' })); const b0 = await h[0].boundingBox(), b2 = await h[2].boundingBox(), m = A.p.mouse;
-  await m.move(b0.x + 90, b0.y + 20); await m.down(); await m.move(b0.x + 90, b0.y + 60, { steps: 4 }); await m.move(b0.x + 90, b2.y + b2.height - 5, { steps: 8 }); await A.shot('08拖曳'); await m.up(); await A.see('順序已調整');
+  await A.tap('調整順序'); const h = await A.p.$$('.sorting'), names = await A.p.$$eval('.sorting', a => a.map(e => e.dataset.id)); await A.p.evaluate(e => scrollBy(0, e.getBoundingClientRect().top - 200), h[0]);   /* 放手的位置要避開螢幕底部的自動捲動區 */ const b0 = await h[0].boundingBox(), b2 = await h[2].boundingBox(), m = A.p.mouse;
+  await m.move(b0.x + 90, b0.y + 20); await m.down(); await m.move(b0.x + 90, b0.y + 60, { steps: 4 }); await m.move(b0.x + 90, Math.min(b2.y + b2.height / 2 + 10, 720), { steps: 8 }); await A.shot('08拖曳'); await m.up(); await A.see('順序已調整');
   const n2 = await A.p.$$eval('.sorting', a => a.map(e => e.dataset.id)); assert.deepEqual(n2, [names[1], names[2], names[0], ...names.slice(3)]); await A.see('手動'); await A.synced(); assert.equal((await rows(`select sort_manual from expenses where id=$1`, [names[0]]))[0].sort_manual, true); await A.tap('完成排序');
 });
 test('分攤頁的還款建議跟核心算法一致，記還款後會變', async () => {

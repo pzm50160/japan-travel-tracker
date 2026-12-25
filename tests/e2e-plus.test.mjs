@@ -35,7 +35,7 @@ test('匯率換算：兩邊都能打，也能打算式', async () => {
 });
 test('公費：每人先繳，記帳選公費付，餘額正確，結算文字傳得出去', async () => {
   await A.go('money'); await A.tap('分攤'); await A.tap('＋ 收公費'); await A.fill('amt', 1000); await A.ok('已記下'); await A.synced(); assert.equal((await docs('settle')).length, 2); await A.see('還剩 NT$2,000');
-  await exp(A, 4000, '晚餐', async () => { await A.p.$$eval('dialog details', a => a.forEach(d => { d.open = true; })); await A.tap('公費', '[data-k=by]'); }); assert.equal((await last()).payer_id, 'fund'); await A.see('還剩 NT$1,200'); await A.shot('52公費'); await grab(A); await A.tap('把結算傳給旅伴'); assert.match(await A.p.evaluate(() => window.shared), /公費 → /);
+  await exp(A, 4000, '晚餐', async () => { await A.p.$$eval('dialog details', a => a.forEach(d => { d.open = true; })); await A.tap('公費', '[data-k=by]'); }); assert.equal((await last()).payer_id, 'fund'); await A.see('還剩 NT$1,200'); await A.shot('52公費'); await grab(A); await A.tap('傳給旅伴'); assert.match(await A.p.evaluate(() => window.shared), /公費 → /);
   await A.tap('紀錄'); await A.see('公費付');
 });
 test('只算我的份：統計用分攤到的金額', async () => {

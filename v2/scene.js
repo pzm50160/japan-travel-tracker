@@ -1,4 +1,8 @@
 // 活的首頁：依當地的太陽、月亮、天氣、季節畫出風景。只產生文字（SVG），同樣的狀態畫出來一定一樣。
+import { clock, toMin, addDay } from './core.js';
+import { rideOf } from './map.js';
+import { art, placeName, placeOf } from './place.js';
+export { placeOf, PLACES } from './place.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = Math.PI / 180, days = d => d / 864e5 + 2440587.5 - 2451545, mod = (a, n) => ((a % n) + n) % n;
 /* ── 天文（夠畫圖用的簡化公式，誤差不到一度） ── */
@@ -16,12 +20,22 @@ export function sceneOf({ when, lat, lon, tz = 0, code, lo }) {
   return { time: alt < -8 ? 'night' : alt < 6 ? pm ? 'dusk' : 'dawn' : 'day', alt: Math.round(alt), pm, wx, land, moon: Math.round(moon(when) * 28) / 28, south: lat < 0 };
 }
 
+// 那一天要畫什麼：怎麼去、要去哪裡。給 min（現在幾點，分鐘）就看接下來的行程，不給就看一整天
+const ORDER = ['plane', 'ship', 'train', 'bus', 'car', 'walk'];
+export function dayScene(T, date, min) {
+  const now = min != null, items = T.days.find(d => d.date === date)?.items || [], at = clock(items), beds = new Set(T.hotels.map(h => h.spot)), left = now ? items.filter((_, i) => at[i] == null || at[i] > min) : items, gone = now ? items.filter((_, i) => at[i] != null && at[i] <= min).reverse() : [];
+  const fly = T.flights.some(f => { if (f.date !== date) return false; if (!now) return true; const a = toMin(f.ft), b = toMin(f.tt); return a != null && min >= a - 180 && min <= (b == null ? a + 180 : b < a ? b + 1440 : b); }), rides = a => a.flatMap(i => i.tr?.length ? [rideOf(now ? i.tr[0] : i.tr.find(x => x) || '')] : []);
+  const all = items.flatMap(i => (i.tr || []).map(rideOf)), next = left[0], ride = fly ? 'plane' : now ? (next?.tr?.length ? rideOf(next.tr[0]) : rides(gone)[0] || rides(left)[0]) : ORDER.find(r => all.includes(r));
+  const kind = i => { if (beds.has(i.spot)) return 'inn'; const n = T.spots[i.spot]?.name || '', k = placeOf(n); return (!k || k === 'view') && placeOf(i.txt) || k; }, kinds = a => [...new Set(a.map(kind).filter(Boolean))], stay = T.hotels.some(h => h.from && date >= h.from && date < addDay(h.from, +h.n || 1));
+  let places = kinds(left); if (!places.length && !left.length && stay) places = ['inn']; if (!places.length) places = kinds(gone).slice(0, 1); return { ride: ride || 'car', places: places.slice(0, 3) };
+}
+
 /* ── 畫圖 ── */
 const K = '#3E3A39', L = `stroke="${K}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
 const SKY = { day: ['#C3E2EF', '#E1F0F6'], dawn: ['#F7C6BF', '#FDE9C8'], dusk: ['#F3A98C', '#FBD9A6'], night: ['#28325A', '#3B4878'] }, GREY = ['#B7C6CF', '#D6DFE3'], TINT = { dawn: ['#F2A497', .16], dusk: ['#D9694A', .22], night: ['#1B2350', .52] };   // 地面跟著天色變暗、變橘
 const LAND = { green: ['#A7C9B4', '#B9DAA5', '#CFE6C1'], spring: ['#B9CDBB', '#C5DDAE', '#DCEBCB'], autumn: ['#C9B9A2', '#E2C98C', '#EFDDB0'], snow: ['#C5D5E0', '#FFFFFF', '#EDF3F6'] }, LEAF = { green: '#8FBF7A', spring: '#F4B8C6', autumn: '#E58A4E', snow: '#7FA58B' };
 const TIME = { day: '白天', dawn: '清晨', dusk: '傍晚', night: '夜晚' }, WX = { clear: '', cloud: '多雲', fog: '起霧', rain: '下雨', snow: '下雪', storm: '打雷下雨' };
-const mix = (svg, [t, k]) => svg.replace(/#[\dA-F]{6}\b|#fff\b/gi, c => { if (c.length === 4) c = '#FFFFFF'; return '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + parseInt(t.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join(''); });
+const mix = (svg, [t, k]) => svg.replace(/#[\dA-F]{6}\b|#fff\b/gi, c => { if (c === '#FBE7A8') return c; /* 亮著的窗戶不變暗 */ if (c.length === 4) c = '#FFFFFF'; return '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + parseInt(t.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join(''); });
 const rand = n => { let h = n; return () => { h = Math.imul(h ^ h >>> 15, 2246822507) + 1831565813 | 0; h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; }; };
 const land = (top, f) => `<path d="${top}V312H0z" fill="${f}"/><path d="${top}" fill="none" ${L}/>`;   // 只描上緣，左右相接才不會有直線
 const roll = (s, g) => `<g class="roll" style="--s:${s}s">${g}<g transform="translate(640 0)">${g}</g></g>`;
@@ -39,16 +53,18 @@ const RIDE = {
 const NAME = { car: '開車', bus: '搭巴士', train: '搭電車', ship: '搭船', plane: '搭飛機', walk: '走路' };
 function paint(s, who) {
   const ride = RIDE[s.ride] ? s.ride : 'car', night = s.time === 'night', dull = ['cloud', 'rain', 'snow', 'fog', 'storm'].includes(s.wx), [top, low] = s.time === 'day' && dull && s.wx !== 'cloud' ? GREY : SKY[s.time], [far, near, floor] = LAND[s.land], clear = s.wx === 'clear' || s.wx === 'cloud', r = rand(7), cf = night ? '#7C88B4' : '#fff', air = ride === 'plane', sea = ride === 'ship';
+  const spots = (s.places || []).filter(k => art(k, night)).slice(0, 3), at = [540, 110, 325];
   const stars = night && clear ? Array.from({ length: 34 }, () => `<circle class="star" cx="${(r() * 640).toFixed(0)}" cy="${(r() * 150).toFixed(0)}" r="${(r() * 1.6 + .8).toFixed(1)}" fill="#FFF3CF" style="--d:${-(r() * 4).toFixed(1)}s"/>`).join('') : '';
   let orb = ''; if (clear && !night) { const y = Math.max(46, 170 - Math.max(0, s.alt + 4) * 3), x = s.time === 'dawn' ? 120 : s.time === 'dusk' ? 516 : s.pm ? 150 + s.alt : 90 + s.alt; orb = `<circle class="sun" cx="${x}" cy="${y}" r="30" fill="${s.time === 'day' ? '#F6D27A' : '#F0805F'}" ${L}/>`; }
   if (clear && night) { const wax = s.moon <= .5, p = wax ? s.moon : 1 - s.moon, k = Math.cos(2 * Math.PI * p); orb = `<g class="moon" transform="translate(112 66)${wax === !s.south ? '' : ' scale(-1 1)'}"><circle r="27" fill="#3F4B7A" stroke="#FFF3CF" stroke-width="1.5"/>${p > .02 ? `<path d="M0-27A27 27 0 0 1 0 27A${(27 * Math.abs(k)).toFixed(1)} 27 0 0 ${k > 0 ? 0 : 1} 0-27z" fill="#FBE7A8"/>` : ''}</g>`; }
   const cap = s.land === 'snow' || s.land === 'spring' ? '<path d="M132 108L160 78 190 108 176 116 162 106 148 117zM470 122L496 96 520 122 506 127 494 120 482 128z" fill="#fff"/>' : '';
-  const hills = land('M0 214L70 160 100 178 160 78 236 178 290 138 344 196 410 158 440 176 496 96 562 184 600 164 640 214', far) + cap, mid = land('M0 206C60 176 130 172 200 196S330 224 420 196 570 176 640 206', near) + `${[[34, 196, .9], [92, 184, 1.15], [236, 206, .85], [372, 212, 1.05], [410, 202, .8], [540, 187, 1.2], [596, 192, .85]].map(t => tree(...t, s.land)).join('')}`;
+  const hills = land('M0 214L70 160 100 178 160 78 236 178 290 138 344 196 410 158 440 176 496 96 562 184 600 164 640 214', far) + cap, mid = land('M0 206C60 176 130 172 200 196S330 224 420 196 570 176 640 206', near) + `${[[34, 196, .9], [92, 184, 1.15], [236, 206, .85], [372, 212, 1.05], [410, 202, .8], [540, 187, 1.2], [596, 192, .85]].filter(t => !spots.some((_, i) => Math.abs(t[0] - at[i]) < 74)).map(t => tree(...t, s.land)).join('')}`;
   const wave = (y, f) => land(`M0 ${y}${'q20-12 40 0t40 0'.repeat(8)}`, f), puffs = (y, k) => [0, 118, 236, 372, 500].map((x, i) => cloud(x + i % 2 * 14, y + i % 3 * 9, k + i % 2 * .5, cf)).join('');
+  const put = y => spots.map((k, i) => `<g data-place="${k}" transform="translate(${at[i]} ${y})">${art(k, night)}</g>`).join('');   // 要去的地方畫在路邊，跟著風景一起捲過去
   const tone = g => TINT[s.time] ? mix(g, TINT[s.time]) : g;
-  const lay = [], add = (g, sec = 0, y = 0) => lay.push({ g: y ? `<g transform="translate(0 ${y})">${g}</g>` : g, s: sec });
-  if (air) { add(tone(hills), 90, 70); add(puffs(232, 1.7), 26); } else if (sea) { add(tone(hills), 110, 26); add(tone(wave(222, '#A9D2E6')), 16); } else {
-    add(tone(hills), 90); add(tone(mid), 34); add(tone(`<path d="M-5 226H645V305H-5z" fill="${floor}" ${L}/>` + (ride === 'train' ? `<path d="M0 252H640" stroke="${K}" stroke-width="5"/>` : `<path d="M-5 244H645V284H-5z" fill="${s.land === 'snow' ? '#A9B4BB' : '#9BA0A0'}" ${L}/>`)));
+  const lay = [], sights = (y, sec) => lay.push({ g: tone(put(y)), s: sec, place: true }), add = (g, sec = 0, y = 0) => lay.push({ g: y ? `<g transform="translate(0 ${y})">${g}</g>` : g, s: sec });
+  if (air) { add(tone(hills), 90, 70); sights(258, 40); add(puffs(232, 1.7), 26); } else if (sea) { add(tone(hills), 110, 26); sights(236, 44); add(tone(wave(222, '#A9D2E6')), 16); } else {
+    add(tone(hills), 90); add(tone(mid), 34); sights(222, 34); add(tone(`<path d="M-5 226H645V305H-5z" fill="${floor}" ${L}/>` + (ride === 'train' ? `<path d="M0 252H640" stroke="${K}" stroke-width="5"/>` : `<path d="M-5 244H645V284H-5z" fill="${s.land === 'snow' ? '#A9B4BB' : '#9BA0A0'}" ${L}/>`)));
     if (ride === 'train') add(tone(Array.from({ length: 16 }, (_, i) => `<path d="M${i * 40 + 8} 252l-7 12h16l7-12z" fill="#C79E74" ${L}/>`).join('')), 3.2); else add(tone(Array.from({ length: 8 }, (_, i) => `<path d="M${i * 80 + 10} 266h38" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`).join('')), ride === 'walk' ? 12 : 4);
   }
   lay.push({ g: RIDE[ride](who, night), s: 0, ride: true }); if (sea) add(tone(wave(244, '#5AA9CC')), 9); if (air) add(puffs(272, 2.2), 13);
@@ -56,8 +72,8 @@ function paint(s, who) {
   const fall = s.wx === 'snow' ? drops(32, (x, q, y) => `<circle class="flake" cx="${x}" cy="${y}" r="${(q * 3 + 1.8).toFixed(1)}" fill="#fff" stroke="${K}" stroke-width=".8" style="--y:${y}px;--s:${(9 - q * 5).toFixed(1)}s;--d:${-(r() * 9).toFixed(1)}s"/>`) : s.wx === 'rain' || s.wx === 'storm' ? drops(32, (x, q, y) => `<path class="drop" d="M${x} ${y}l-7 20" stroke="${night ? '#A9C6E8' : '#4F87A6'}" stroke-width="2.6" stroke-linecap="round" style="--y:${y}px;--s:${(1.1 - q * .4).toFixed(2)}s;--d:${-(r() * 2).toFixed(2)}s"/>`) : '';
   const fog = s.wx === 'fog' ? '<g class="fog" fill="#fff" opacity=".62"><rect x="-60" y="120" width="520" height="34" rx="17"/><rect x="180" y="164" width="560" height="40" rx="20"/><rect x="-80" y="214" width="600" height="30" rx="15"/></g>' : '', bolt = s.wx === 'storm' ? `<path class="bolt" d="M470 36l-34 58h24l-18 50 54-68h-26l26-40z" fill="#F6D27A" ${L}/>` : '';
   const clouds = [[60, 40, .8], [330, 26, 1], [520, 74, .7], ...(dull ? [[180, 70, 1.2], [430, 44, 1.4]] : [])].map(c => cloud(...c, dull && !night && s.wx !== 'cloud' ? '#EDF1F3' : cf)).join('');
-  return { top, sky: `<rect width="640" height="300" fill="${top}"/><path d="M0 130Q160 96 320 126T640 118V300H0z" fill="${low}"/>${stars}${orb}${bolt}`, lay: [{ g: clouds, s: s.wx === 'clear' ? 80 : 60 }, ...lay], over: fall + fog, open: `<svg xmlns="http://www.w3.org/2000/svg" class="scene" data-time="${s.time}" data-wx="${s.wx}" data-land="${s.land}" data-ride="${ride}" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="插圖：${TIME[s.time]}${WX[s.wx]}，大家${NAME[ride]}前進">`, sway: sea ? 'sail' : air ? 'glide' : ride === 'walk' ? '' : 'bump' };
+  return { top, sky: `<rect width="640" height="300" fill="${top}"/><path d="M0 130Q160 96 320 126T640 118V300H0z" fill="${low}"/>${stars}${orb}${bolt}`, lay: [{ g: clouds, s: s.wx === 'clear' ? 80 : 60 }, ...lay], over: fall + fog, open: `<svg xmlns="http://www.w3.org/2000/svg" class="scene" data-time="${s.time}" data-wx="${s.wx}" data-land="${s.land}" data-ride="${ride}" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="插圖：${TIME[s.time]}${WX[s.wx]}，大家${NAME[ride]}前進${spots.length ? '，要去' + spots.map(placeName).join('、') : ''}">`, sway: sea ? 'sail' : air ? 'glide' : ride === 'walk' ? '' : 'bump' };
 }
-export function draw(s, who = []) { const p = paint(s, who); return p.open + p.sky + p.lay.map(l => l.ride ? `<g class="ride"><g class="${p.sway}">${l.g}</g></g>` : l.s ? roll(l.s, l.g) : l.g).join('') + p.over + '</svg>'; }
+export function draw(s, who = []) { const p = paint(s, who); return p.open + p.sky + p.lay.map(l => l.ride ? `<g class="ride"><g class="${p.sway}">${l.g}</g></g>` : !l.g ? '' : l.s ? roll(l.s, l.g) : l.g).join('') + p.over + '</svg>'; }
 // 給影片用：一層一張圖，s 是捲過一個畫面寬要幾秒；左右各多畫一份，超出邊界的部分接得起來
-export function layers(s, who = []) { const p = paint(s, who), svg = g => `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="600" viewBox="0 0 640 300">${g}</svg>`; return [{ svg: svg(p.sky), s: 0, top: p.top }, ...p.lay.map(l => ({ svg: svg(l.s ? `<g transform="translate(-640 0)">${l.g}</g>${l.g}<g transform="translate(640 0)">${l.g}</g>` : l.g), s: l.s, ride: !!l.ride }))]; }
+export function layers(s, who = []) { const p = paint(s, who), svg = g => `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="600" viewBox="0 0 640 300">${g}</svg>`; return [{ svg: svg(p.sky), s: 0, top: p.top }, ...p.lay.map(l => ({ svg: svg(l.s ? `<g transform="translate(-640 0)">${l.g}</g>${l.g}<g transform="translate(640 0)">${l.g}</g>` : l.g), s: l.s, ride: !!l.ride, place: !!l.place, empty: !l.g }))]; }

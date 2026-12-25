@@ -31,7 +31,7 @@ test('出發前先記的帳，首頁看得到今天的花費', async () => {
 });
 test('主要貨幣選日圓，統計和分攤也用日圓顯示並附台幣；選台幣就只有台幣', async () => {
   await A.go('money'); await A.tap('統計'); assert.doesNotMatch(await A.p.$eval('.bar', e => e.innerText), /¥/);
-  await A.go('info'); await A.tap('日圓', '[data-k=main]'); await A.go('money'); for (const e of await A.p.$$eval('.bar', a => a.map(x => x.innerText))) assert.match(e, /¥5,000・NT\$1,000/); await A.shot('36統計日圓'); await A.tap('分攤'); assert.match(await A.app(), /已付 ¥5,000・NT\$1,000/);
+  await A.go('info'); await A.tap('日圓', '[data-k=main]'); await A.go('money'); for (const e of await A.p.$$eval('.bar', a => a.map(x => x.innerText))) assert.match(e, /¥5,000・NT\$1,000/); await A.shot('36統計日圓'); await A.tap('分攤'); assert.match(await A.app(), /你先付了 ¥5,000・NT\$1,000/);
 });
 test('電腦上可以把收據拖進記帳視窗掃描', async () => {
   S.receipt = { store_name_zh: '拖放商店', store_name_ja: 'x', date: today, time: '09:30', category: '超市', payment: '現金', total: 300, tax: 0, tax_included: true, items: [{ name_zh: '茶', name_ja: 'お茶', price: 300, quantity: 1 }] };
