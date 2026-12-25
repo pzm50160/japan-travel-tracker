@@ -226,7 +226,7 @@ body.out header,body.out nav,body.nonav nav{display:none}
 .scene .bolt{opacity:0}
 /* 想去清單投票 */
 .votes{display:flex;height:18px;border:var(--thin);border-radius:12px;overflow:hidden;margin:12px 0 8px;background:var(--card)}.votes i{background:var(--card)}.votes .yes{background:var(--green)}.votes .ok{background:var(--yellow)}.votes .no{background:var(--coral)}
-.cast{display:flex;gap:8px;margin-top:12px}.cast .btn{flex:1;padding-inline:4px;min-height:44px}.cast [data-v=yes][aria-pressed=true]{background:var(--green)}.cast [data-v=no][aria-pressed=true]{background:var(--coral)}.wish .go{border-top:2px dotted var(--dot);margin-top:12px;padding-top:12px}
+.cast{display:flex;gap:8px;margin-top:12px}.cast .btn{flex:1;padding-inline:4px;min-height:44px}.cast [data-v=yes][aria-pressed=true]{background:var(--green)}.cast [data-v=no][aria-pressed=true]{background:var(--coral)}.cast+.say{margin-top:10px}.says{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--yellow-l)}.says p{white-space:pre-wrap;overflow-wrap:anywhere}.says p+p{margin-top:6px}.says b{font-weight:400;color:var(--soft)}.wish .go{border-top:2px dotted var(--dot);margin-top:12px;padding-top:12px}
 /* 換頁、換天、視窗的動畫 */
 html{overscroll-behavior-x:none}.days~*{touch-action:pan-y pinch-zoom}#app:is(.fwd,.back,.dfwd,.dback,.drag){overflow-x:clip}#app:is(.fwd,.dfwd){--gx:36px}#app:is(.back,.dback){--gx:-36px}#app.fade{--gy:10px}
 @media(prefers-reduced-motion:no-preference){#app:is(.fwd,.back)>*,#app:is(.dfwd,.dback)>.days~*,#app.fade>.seg~*{animation:go .24s cubic-bezier(.2,.8,.3,1)}#app>.days~*{transition:transform .2s}#app.drag>.days~*{transition:none;transform:translateX(var(--dx))}

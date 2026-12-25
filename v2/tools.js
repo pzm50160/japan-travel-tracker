@@ -94,9 +94,9 @@ export function eve(T, date, min, up) {
 }
 export const snowDrive = (w, drive) => drive && w?.s >= 5 ? `會下大約 ${Math.round(w.s)} 公分的雪，開車多留一點時間` : '';   // 五公分以上路面就會明顯變慢；去年的資料沒有 s，不會誤報
 
-/* ── 想去清單的投票：v 是 ok（都可以）或 no（不想去），沒寫就是想去（舊的票都是這樣） ── */
+/* ── 想去清單的投票：v 是 ok（都可以）或 no（不想去），沒寫就是想去（舊的票都是這樣）；say 是投票的人寫的意見 ── */
 export const tally = T => T.wish.map(w => {
-  const r = { w, yes: [], ok: [], no: [], wait: [] }, by = new Map(T.vote.filter(v => v.w === w.id).map(v => [v.by, v.v || 'yes'])); for (const m of T.members) r[by.get(m.id) || 'wait'].push(m.id);
+  const r = { w, yes: [], ok: [], no: [], wait: [], says: [] }, by = new Map(T.vote.filter(v => v.w === w.id).map(v => [v.by, v])); for (const m of T.members) { const b = by.get(m.id), v = b?.v || 'yes', txt = b?.say?.trim(); r[b ? v : 'wait'].push(m.id); if (txt) r.says.push({ by: m.id, v, txt }); }
   r.state = r.no.length ? 'no' : r.wait.length === T.members.length ? 'none' : r.wait.length ? 'wait' : r.ok.length ? 'ok' : 'yes'; return r;
 }).sort((a, b) => b.yes.length - a.yes.length || a.no.length - b.no.length);
 export function voteText(T) {   // 只提醒誰還沒投，不把誰反對傳到群組

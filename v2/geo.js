@@ -35,6 +35,11 @@ export function stops(T, only) {
   });
   return out;
 }
+// 一個地區用哪個景點當代表（查天氣用）：離其他景點最近的那一個。移動日常先在上一個城市還車，用第一站會查到別的城市。住宿不算
+export function heart(T, area) {
+  const a = [...new Map(stops(T).filter(s => (T.days[s.day].area || '') === area && !s.stay && !T.hotels.some(h => h.spot === s.k)).map(s => [s.k, s])).values()], sum = s => a.reduce((v, x) => v + dist(s.p, x.p), 0);
+  return a.reduce((b, s) => !b || sum(s) < sum(b) - 1e-6 ? s : b, null);
+}
 export const pathKm = s => s.reduce((v, x, i) => i ? v + dist(s[i - 1].p, x.p) : 0, 0);
 // 兩點之間畫成微微彎的線，來回時不會疊在一起
 export function curve(a, b, n = 24, bend = .16) { const c = [(a[0] + b[0]) / 2 + (b[1] - a[1]) * bend, (a[1] + b[1]) / 2 - (b[0] - a[0]) * bend]; return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return t === 0 ? [...a] : t === 1 ? [...b] : [0, 1].map(j => (1 - t) ** 2 * a[j] + 2 * t * (1 - t) * c[j] + t * t * b[j]); }); }

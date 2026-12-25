@@ -14,3 +14,8 @@ test('排名：想去的人多的在前；一樣多時反對的人少的在前�
 test('提醒文字：寫清楚誰還有哪些沒投；都投完的人不會被點名', () => {
   const s = X.voteText(T(['流冰館', '小樽運河'], [['流冰館', 'm1'], ['小樽運河', 'm1', 'no'], ['流冰館', 'm2'], ['流冰館', 'm3'], ['小樽運河', 'm3'], ['流冰館', 'm4', 'ok'], ['小樽運河', 'm4']])); assert.match(s, /四人旅行/); assert.match(s, /小美：小樽運河/); assert.doesNotMatch(s, /阿明|大華|小安/); assert.doesNotMatch(s, /不想去/, '不把誰反對傳到群組');
 });
+test('意見跟著票走：寫得出是誰、投什麼、說什麼；空白的、已經離開的人的不列', () => {
+  const t = T(['館'], [['館', 'm1'], ['館', 'm2', 'no'], ['館', 'm3', 'ok'], ['館', 'm9', 'no']]); Object.assign(t.vote[0], { say: '想看企鵝' }); Object.assign(t.vote[1], { say: '太遠了' }); Object.assign(t.vote[2], { say: '  ' }); Object.assign(t.vote[3], { say: '離開的人' });
+  assert.deepEqual(X.tally(t)[0].says, [{ by: 'm1', v: 'yes', txt: '想看企鵝' }, { by: 'm2', v: 'no', txt: '太遠了' }]);
+});
+test('提醒文字不會把別人寫的意見傳到群組', () => { const t = T(['館'], [['館', 'm2', 'no']]); t.vote[0].say = '太遠了'; assert.doesNotMatch(X.voteText(t), /太遠了/); });
