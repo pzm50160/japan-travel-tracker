@@ -159,6 +159,16 @@ const same = (a, b) => canon(a) === canon(b);
 const clone = v => structuredClone(v);
 export const LISTS = ['flights', 'hotels', 'jp', 'sos', 'local', 'packx', 'wish', 'vote', 'diary', 'wx', 'stamp'];   // 單純的清單，種類名稱就是欄位名稱
 const KIND = { flights: 'flight', hotels: 'hotel', jp: 'jp', sos: 'sos', local: 'local', packx: 'packx', wish: 'wish', vote: 'vote', diary: 'diary', wx: 'wx', stamp: 'stamp' };   // wish 想去、vote 投票、diary 日記、wx 天氣地點、stamp 集章
+// 行前：出發日前幾天內的安排（例如前一晚的機場接送）。照樣顯示，但不編第幾天、不算在天數裡
+export const PRE = 3;
+export const nDays = T => T.days.filter(d => !d.pre).length, firstDay = T => T.days.find(d => !d.pre);
+export const dayNo = (T, d) => d.pre ? '行前' : `第 ${T.days.filter(x => !x.pre).indexOf(d) + 1} 天`;
+export const canPlan = (T, date) => !!date && date >= addDay(T.start, -PRE) && date <= T.end;
+export function dayAt(T, date) {   // 排在出發日前幾天的，需要時才多出那一天
+  const has = T.days.find(d => d.date === date); if (has || !canPlan(T, date)) return has;
+  const d = { title: '', area: '', move: '', tips: [], risks: [], date, items: [], pre: true }; T.days.push(d); T.days.sort((a, b) => a.date.localeCompare(b.date)); return d;
+}
+export const nearDay = (T, d) => T.days.some(x => x.date === d) ? d : d < T.start ? T.start : d > T.end ? T.end : d;   // 今天不在旅程裡，就用最近的一天
 export function build(b) {
   const t = b.trip, T = { id: t.id, name: t.name || '', start: t.start_date || local(new Date()), end: t.end_date || t.start_date || local(new Date()), memoir: t.memoir_text || '', rate: +t.rate || OLD_RATE, budget: +t.budget || 0, cur: t.currency || 'JPY', code: t.invite_code || '', archived: !!t.archived, covers: t.cover_photos || null, me: b.me };
   T.members = Object.values(b.mem || {}).sort((x, y) => x.id.localeCompare(y.id)).map(m => ({ id: m.id, n: m.name || '', e: m.emoji || '', a: m.avatar_url || '' }));
@@ -166,7 +176,8 @@ export function build(b) {
   const k = {}; for (const id in b.doc || {}) { const d = b.doc[id]; if (!d.deleted) (k[d.kind] ??= []).push({ ...clone(d.data), id }); }
   const get = n => (k[n] || []).sort((x, y) => (x.o ?? 0) - (y.o ?? 0) || x.id.localeCompare(y.id));
   const n = Math.max(0, Math.min(diffDay(T.start, T.end), 400)) + 1 || 1;
-  T.days = Array.from({ length: n }, (_, i) => ({ title: '', area: '', move: '', tips: [], risks: [], ...(k.day || []).find(d => d.id === 'day:' + addDay(T.start, i)), date: addDay(T.start, i), items: [] }));
+  const on = (date, x) => ({ title: '', area: '', move: '', tips: [], risks: [], ...(k.day || []).find(d => d.id === 'day:' + date), date, items: [], ...x });
+  T.days = [...new Set(get('item').map(i => i.d).filter(d => d && d < T.start && canPlan(T, d)))].sort().map(d => on(d, { pre: true })).concat(Array.from({ length: n }, (_, i) => on(addDay(T.start, i))));
   T.lost = [];   // 縮短日期後落在範圍外的行程，不顯示但不能弄丟
   get('item').forEach(({ d, ...i }) => { const day = T.days.find(x => x.date === d); if (day) day.items.push({ tr: [], sub: '', ...i }); else T.lost.push({ d, ...i }); });
   (k.day || []).forEach(d => { if (!T.days.some(x => 'day:' + x.date === d.id)) T.lost.push({ day: d }); });
@@ -184,7 +195,7 @@ function flat(T) {
   m.set('trip|' + T.id, { name: T.name, start_date: T.start, end_date: T.end, budget: T.budget, rate: T.rate, currency: T.cur, archived: T.archived, cover_photos: T.covers, memoir_text: T.memoir || null });
   T.members.forEach(x => m.set('mem|' + x.id, { name: x.n, emoji: x.e, avatar_url: x.a || null }));
   T.exps.forEach(e => m.set('exp|' + e.id, expRow(e)));
-  T.days.forEach(({ date, items, id, ...d }) => { if (Object.keys(clean(d)).length) doc('day', { id: 'day:' + date, ...d }); reorder(items).forEach(i => doc('item', { ...i, d: date })); });
+  T.days.forEach(({ date, items, id, pre, ...d }) => { if (Object.keys(clean(d)).length) doc('day', { id: 'day:' + date, ...d }); reorder(items).forEach(i => doc('item', { ...i, d: date })); });
   T.lost.forEach(({ day, ...i }) => day ? doc('day', day) : doc('item', i));
   for (const s in T.spots) doc('spot', { id: 'spot:' + s, ...T.spots[s] });
   LISTS.forEach(l => reorder(T[l]).forEach(x => doc(KIND[l], x)));

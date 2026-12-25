@@ -16,6 +16,14 @@ test('點首頁的頭像就能換頭像', async () => {
   const old = await avatar('阿明'); await A.go('today'); await A.sel('.faces button'); await A.shot('31旅伴'); await A.tap('換頭像'); await A.file('[data-file=mem]', jpg); await A.see('調整頭像'); await A.ok('修改旅伴'); await A.ok('已儲存'); await A.synced();
   const u = await avatar('阿明'); assert.notEqual(u, old); assert.ok(stored(u)); await A.go('info'); await A.shot('32成員'); await A.tap('換頭像'); await A.see('修改旅伴'); await A.sel('[data-a=close]');
 });
+test('頭像照片可以放大也可以縮小：整張放得進圓框，留白的地方有底色，按鈕和滑桿都能調', async () => {
+  const at = (x, y) => A.p.evaluate((x, y) => [...document.querySelector('#cv').getContext('2d').getImageData(x, y, 1, 1).data], x, y), z = () => A.p.$eval('#zoom', e => +e.value);
+  await A.go('info'); await A.tap('換頭像'); await A.file('[data-file=mem]', jpg); await A.see('調整頭像'); assert.equal(await z(), 1);
+  await A.tap('整張放進來'); assert.ok(await z() < .6, '直的照片要縮小才放得進去'); const c = await at(6, 240); assert.equal(c[3], 255, '留白的地方要有底色，不能透明變黑'); assert.ok(c[0] > 240); await A.shot('128頭像縮小');
+  const w = await z(); await A.sel('[aria-label="放大一點"]'); assert.ok(await z() > w); await A.sel('[aria-label="縮小一點"]'); assert.ok(Math.abs(await z() - w) < .02); await A.tap('填滿'); assert.equal(await z(), 1);
+  const min = await A.p.$eval('#zoom', e => +e.min); for (let i = 0; i < 40; i++) await A.p.$eval('[aria-label="縮小一點"]', e => e.click()); assert.ok(Math.abs(await z() - min) < .02, '縮到最小就停，不會不見'); for (let i = 0; i < 60; i++) await A.p.$eval('[aria-label="放大一點"]', e => e.click()); assert.ok(await z() >= 5);
+  await A.tap('整張放進來'); await A.ok('修改旅伴'); await A.tap('調整大小'); await A.see('調整頭像'); assert.ok(Math.abs(await z() - w) < .02, '再打開要停在剛才的大小'); await A.tap('填滿'); await A.ok('修改旅伴'); await A.ok('已儲存'); await A.synced(); assert.ok(stored(await avatar('阿明')));
+});
 test('調整頭像可以用兩指放大', async () => {
   await A.go('info'); await A.tap('換頭像'); await A.file('[data-file=mem]', jpg); await A.see('調整頭像');
   const z = await A.p.evaluate(() => { const c = document.querySelector('#cv'), b = c.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, f = (t, id, dx) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: id, clientX: x + dx, clientY: y })); f('pointerdown', 1, -20); f('pointerdown', 2, 20); f('pointermove', 1, -40); f('pointermove', 2, 40); f('pointerup', 1, -40); f('pointerup', 2, 40); return +document.querySelector('#zoom').value; });

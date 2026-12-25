@@ -1,5 +1,5 @@
 // 匯出、分享文字、算式、公費、搜尋等純計算。不碰畫面與網路，tests/tools.test.mjs 直接測這支。
-import { D, addDay, diffDay, md, wd, local, fmt, loc, nets, plan, shares, clock, stayOf, gstat, toMin, toTime } from './core.js';
+import { D, addDay, diffDay, md, wd, local, fmt, loc, nets, plan, shares, clock, stayOf, gstat, toMin, toTime, nDays } from './core.js';
 const nt = n => fmt(n, 'TWD'), sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const FUND = 'fund';   // 公費：不是成員，是付款人與還款對象的固定代號
@@ -79,7 +79,7 @@ export function wxPlan(dates, today) {
 /* ── 回憶錄 ── */
 export function recap(T) {
   const by = f => Object.entries(T.exps.reduce((o, e) => { const k = f(e); if (k) o[k] = (o[k] || 0) + e.twd; return o; }, {})).sort((a, b) => b[1] - a[1]);
-  return { days: T.days.length, n: T.exps.length, twd: sum(T.exps, e => e.twd), cats: by(e => e.cat), pays: by(e => e.pay), store: by(e => e.store)[0]?.[0] || '', who: T.members.map(m => m.n).join('、'), games: T.games.filter(g => g.rounds.length).map(g => ({ name: g.name, n: g.rounds.length, st: gstat(g.players, g.rounds) })) };
+  return { days: nDays(T), n: T.exps.length, twd: sum(T.exps, e => e.twd), cats: by(e => e.cat), pays: by(e => e.pay), store: by(e => e.store)[0]?.[0] || '', who: T.members.map(m => m.n).join('、'), games: T.games.filter(g => g.rounds.length).map(g => ({ name: g.name, n: g.rounds.length, st: gstat(g.players, g.rounds) })) };
 }
 const pName = (T, p) => p.ref && T.members.find(m => m.id === p.ref)?.n || p.n, sg = n => (n > 0 ? '+' : '') + n;
 export function aiText(T) {
