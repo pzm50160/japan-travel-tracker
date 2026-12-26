@@ -257,7 +257,7 @@ export function invert(b, ops) {
 export const stayOf = (T, date) => T.hotels.find(h => h.from && h.from <= date && date < addDay(h.from, +h.n || 1));
 // 複製旅程／行程檔：日期整批平移，不帶帳目、還款、牌局、航班、行李勾選
 export function copyDocs(src, start, end, keepFlights) {
-  const by = diffDay(src.start, start), out = [], skip = ['settle', 'game', 'round', 'pack', 'vote', 'diary', 'stamp', 'cap', 'bet', 'pick', 'quest', 'snap', 'wild', ...(keepFlights ? [] : ['flight'])];
+  const by = diffDay(src.start, start), out = [], skip = ['settle', 'game', 'round', 'pack', 'vote', 'diary', 'stamp', 'cap', 'bet', 'pick', 'quest', 'snap', 'luck', 'sky', 'poll', 'wild', ...(keepFlights ? [] : ['flight'])];
   for (const [k, r] of flat(clone(src))) {
     if (!k.startsWith('doc|') || skip.includes(r.kind)) continue;
     let id = k.slice(4); const data = clone(r.data), mv = f => { data[f] = addDay(data[f], by); return data[f] <= end; };

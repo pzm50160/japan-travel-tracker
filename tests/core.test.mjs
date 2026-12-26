@@ -137,6 +137,12 @@ test('複製旅程：行程往後推、訂位與帳目不帶、不會跟原旅�
   assert.equal(T.days[1].items[0].txt, '看流冰'); assert.notEqual(T.days[1].items[0].id, 'i1'); assert.equal(T.todo[0].items[0].done, false); assert.equal(T.exps.length, 0);
 });
 
+test('複製旅程只帶「計畫」，上一趟發生過的事一樣都不帶：運勢、當天天氣、投票結果、日記、章、照片都不能出現在新旅程', () => {
+  const one = C.LISTS.map(l => ({ flights: 'flight', hotels: 'hotel' }[l] || l)), src = C.build(bundle([], one.map(k => ({ id: k + ':1', kind: k, data: { d: '2027-02-10', t: k } }))));
+  const kinds = keep => C.copyDocs(src, '2028-01-01', '2028-01-02', keep).map(d => d.kind).sort(), plan = ['cam', 'hotel', 'jp', 'local', 'packx', 'sos', 'wish', 'wx'];
+  assert.deepEqual(kinds(false), plan, '新增資料種類時，要決定它是計畫還是紀錄'); assert.deepEqual(kinds(true), [...plan, 'flight'].sort(), '匯出行程檔時多帶航班');
+});
+
 /* ── 實測情境抓到的問題 ── */
 const itemsDoc = a => a.map(([t, txt, d = '2027-02-10'], i) => ({ id: 'i' + i + d, kind: 'item', data: { d, o: i, t, txt } }));
 test('跨夜的行程：晚上十點排在凌晨四點前面時，凌晨那項算隔天，白天不能顯示成已經過了', () => {
