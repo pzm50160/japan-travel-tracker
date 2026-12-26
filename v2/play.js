@@ -29,9 +29,11 @@ export function ideas(T) {
 
 /* ── 祕密任務：每人每天一張，晚上公布 ── */
 export const REVEAL = 21 * 60;   // 晚上九點公布
-export function draw(T, list, rnd, { cold, car, not } = {}) {
-  const fit = list.filter(([t, k]) => t !== not && (!k || k === 'cold' && cold || k === 'car' && car)), used = new Set(T.quest.map(q => q.t)), left = fit.filter(([t]) => !used.has(t)), l = left.length ? left : fit.length ? fit : list; return l[Math.floor(rnd() * l.length)][0];
+export function draw(T, list, rnd, { cold, car, here = [], not } = {}) {
+  const fit = list.filter(([t, k]) => t !== not && (!k || k === 'cold' && cold || k === 'car' && car || here.includes(k))), used = new Set(T.quest.map(q => q.t)), left = fit.filter(([t]) => !used.has(t)), near = left.filter(([, k]) => here.includes(k)), l = near.length ? near : left.length ? left : fit.length ? fit : list; return l[Math.floor(rnd() * l.length)][0];
 }
+// 那天要去哪些種類的地方：地點名稱和行程文字都看
+export const hereOf = (T, d) => [...new Set(T.days.filter(x => x.date === d).flatMap(x => x.items.flatMap(i => [placeOf(T.spots[i.spot]?.name), placeOf(i.txt)])).filter(Boolean))];
 export const quests = (T, me, today, min) => T.quest.map(q => ({ ...q, t: q.by === me || q.ok || q.d < today || q.d === today && min >= REVEAL ? q.t : '' })).sort((a, b) => b.d.localeCompare(a.d));
 
 /* ── 同一刻：每天一個隨機時間，由旅程和日期算出來，不用連線每支手機也一樣 ── */

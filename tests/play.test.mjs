@@ -1,5 +1,5 @@
 // 一起玩：給未來的信、打賭、祕密任務、同一刻、報紙、頒獎、往年今天、體感翻譯
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import * as C from '../v2/core.js'; import * as P from '../v2/play.js'; import * as S from '../v2/scene.js'; import * as BK from '../v2/backup.js';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import * as C from '../v2/core.js'; import * as P from '../v2/play.js'; import * as S from '../v2/scene.js'; import * as BK from '../v2/backup.js'; import { MISSIONS } from '../v2/data.js'; import { PLACES } from '../v2/place.js';
 const mem = Object.fromEntries([['a', '甲'], ['b', '乙'], ['c', '丙']].map(([id, name]) => [id, { id, name, emoji: '😊' }]));
 const row = (id, amount, o = {}) => ({ id, name: id, amount, amount_twd: Math.round(amount * .2), currency: 'JPY', date: '2027-02-10', cat: '餐飲', pay: '現金', store: '', notes: null, payer_id: 'a', split_mode: 'equal', participants: { a: true, b: true, c: true }, created_by: 'a', time_min: null, sort_order: 700, ...o });
 const make = (docs = [], exp = [], me = 'a', t = {}) => C.build({ trip: { id: 't', name: '旅程', start_date: '2027-02-10', end_date: '2027-02-12', rate: .2, budget: 50000, currency: 'JPY', ...t }, me, mem, exp: Object.fromEntries(exp.map(e => [e.id, e])), doc: Object.fromEntries(docs.map(([id, kind, data]) => [id, { id, kind, data }])) });
@@ -33,6 +33,17 @@ const LIST = [['甲任務'], ['乙任務'], ['雪任務', 'cold'], ['開車任�
 test('抽任務：不會抽到這趟抽過的；冬天才有雪地任務、有開車才有開車任務；全部抽完就重頭來', () => {
   const all = (T, o) => new Set(Array.from({ length: 40 }, (_, i) => P.draw(T, LIST, () => i / 40, o))); assert.deepEqual([...all(make(), {})].sort(), ['乙任務', '甲任務'].sort()); assert.deepEqual([...all(make([['quest:2027-02-10:b', 'quest', { d: '2027-02-10', by: 'b', t: '甲任務' }]]), {})], ['乙任務']);
   assert.ok(all(make(), { cold: true }).has('雪任務')); assert.ok(all(make(), { car: true }).has('開車任務')); assert.ok(P.draw(make(LIST.map(([t], i) => ['quest:2027-02-0' + i + ':b', 'quest', { d: '2027-02-10', by: 'b', t }])), LIST, () => 0, {}));
+});
+test('每一題都能用照片證明，沒有只能自己說了算的；題目夠三個人玩兩個星期不重複', () => {
+  for (const [x, k] of MISSIONS) { assert.match(x, /拍/, x + '：沒有照片就沒辦法證實'); assert.ok(!k || ['cold', 'car', ...PLACES].includes(k), x + '：種類不對，永遠抽不到'); }
+  assert.equal(new Set(MISSIONS.map(m => m[0])).size, MISSIONS.length, '有重複的題目');
+  const T = make(), got = new Set(); for (let i = 0; i < 3 * 14; i++) { const t = P.draw(T, MISSIONS, () => (i * 7 % 10) / 10, {}); got.add(t); T.quest.push({ t }); } assert.equal(got.size, 42, '不靠冬天、開車和特定地點的題目也要夠');
+});
+test('今天要去的地方有專屬任務就先抽；沒有要去就抽不到；被抽過了就抽一般的', () => {
+  const L = [['甲任務'], ['流冰任務', 'ice'], ['溫泉任務', 'spa']], all = (T, o) => [...new Set(Array.from({ length: 20 }, (_, i) => P.draw(T, L, () => i / 20, o)))].sort();
+  assert.deepEqual(all(make(), {}), ['甲任務']); assert.deepEqual(all(make(), { here: ['ice', 'view'] }), ['流冰任務']); assert.deepEqual(all(make([['quest:2027-02-10:b', 'quest', { d: '2027-02-10', by: 'b', t: '流冰任務' }]]), { here: ['ice'] }), ['甲任務']);
+  const T = make([['spot:s', 'spot', { name: '網走流冰船' }], ['i1', 'item', { d: '2027-02-11', o: 1, txt: '集合', spot: 's' }], ['i2', 'item', { d: '2027-02-11', o: 2, txt: '泡溫泉' }], ['i3', 'item', { d: '2027-02-12', o: 1, txt: '賞鶴' }]]);
+  assert.deepEqual(P.hereOf(T, '2027-02-11').sort(), ['ice', 'spa']); assert.deepEqual(P.hereOf(T, '2027-02-10'), []);
 });
 test('任務是祕密：當天晚上九點前別人看不到內容；完成了或過了九點、隔天就公布', () => {
   const T = o => make([['quest:2027-02-10:b', 'quest', { d: '2027-02-10', by: 'b', t: '拍到狐狸', ...o }]]), see = (o, me, d, h) => P.quests(T(o), me, d, h * 60)[0].t; assert.equal(see({}, 'a', '2027-02-10', 20), ''); assert.equal(see({}, 'b', '2027-02-10', 8), '拍到狐狸'); assert.equal(see({ ok: true }, 'a', '2027-02-10', 8), '拍到狐狸'); assert.equal(see({}, 'a', '2027-02-10', 21), '拍到狐狸'); assert.equal(see({}, 'a', '2027-02-11', 1), '拍到狐狸');
