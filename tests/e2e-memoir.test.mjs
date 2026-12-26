@@ -23,7 +23,7 @@ test('搜尋結果寫出總共幾筆；分攤明細看得到店名；點付款�
   await A.sel('.exp .avb'); await A.see('先付了'); await A.sel('[data-a=close]'); await A.tap('分攤'); await A.p.$$eval('details', a => a.forEach(d => { d.open = true; })); assert.match(await A.app(), /藥妝店/); await A.tap('紀錄');
 });
 test('回憶錄：四格數字、照片牆、牌局戰績都看得到', async () => {
-  await rec(900, '拍立得', () => A.file('[data-file=exp]', jpg)); await A.synced(); await A.go('game'); await A.tap('建立第一個場次'); await A.ok('已建立'); await A.sel('[data-a=gPl]'); await A.tap('阿明'); await A.tap('小美'); await A.ok('已加入'); await A.tap('記一局'); await A.sel('[data-a=gWin]'); const f = await A.p.$$eval('[data-f^="s."]:not([readonly])', a => a.map(e => e.dataset.f)); await A.fill(f[0], -30); await A.ok('已記錄');
+  await rec(900, '拍立得', () => A.file('[data-file=exp]', jpg)); await A.synced(); await A.go('game'); await A.tap('建立第一個場次'); await A.ok('已建立'); await A.tap('記一局'); await A.sel('[data-a=gWin]'); const f = await A.p.$$eval('[data-f^="s."]:not([readonly])', a => a.map(e => e.dataset.f)); await A.fill(f[0], -30); await A.ok('已記錄');
   await A.go('memoir'); const t = await A.app(); assert.match(t, /3 天/); assert.match(t, /3 筆/); assert.match(t, /NT\$1,480/); assert.match(t, /阿明/); assert.match(t, /第 1 名/); assert.ok(await A.p.$('.wall img')); await A.shot('40回憶錄');
 });
 test('旅途日記：文字和照片存得進去，旅伴看得到，照片也真的上傳', async () => {

@@ -1,6 +1,6 @@
 // 一起玩：給未來的信、打賭、祕密任務、同一刻、報紙、頒獎、往年今天、體感翻譯。
 // 只有計算，不碰畫面與網路，tests/play.test.mjs 直接測這支。信和任務是「畫面上鎖起來」，資料本身旅伴的手機裡都有。
-import { addDay, diffDay, md, wd, fmt, shares, toMin, nDays, dayNo } from './core.js';
+import { addDay, diffDay, md, wd, fmt, shares, toMin, nDays, dayNo, gstat } from './core.js';
 import { addYear, FUND, sky } from './tools.js';
 import { placeOf } from './place.js';
 const nt = n => fmt(n, 'TWD'), sum = (a, f) => a.reduce((s, x) => s + f(x), 0), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -111,6 +111,7 @@ export function daybook(T, me, today, min) {
   T.poll.forEach(p => { const g = (v, l) => { const a = p.v.filter(x => (x.v || 'yes') === v); return a.length ? `${l}：${all(a.map(x => x.by))}` : ''; }; put(p.d, 'poll', '🗳️', `決定去${p.t}${p.to ? `，排在 ${md(p.to)}` : ''}`, { s: [g('yes', '想去'), g('ok', '都可以'), g('no', '不想去'), ...p.v.filter(x => x.say).map(x => `${n(x.by)}說「${x.say}」`)] }); });
   bets(T, me, today).filter(b => b.done).forEach(b => put(b.ad || b.d || T.end, 'bet', '🎲', `打賭「${b.q}」答案是${b.ans}`, { s: b.right.length ? '猜對的是' + all(b.right) : '沒有人猜對' }));
   T.games.forEach(g => g.rounds.forEach((r, i) => { const who = g.players.filter(p => r.s[p.id] != null).map(p => `${T.members.find(m => m.id === p.ref)?.n || p.n} ${sg(r.s[p.id])}`); put(r.date, 'game', '🃏', `${g.name}第 ${i + 1} 局`, { s: who.join('、') }); }));
+  T.games.filter(g => g.end && g.rounds.length).forEach(g => { const l = gstat(g.players, g.rounds).filter(x => x.n), nm = x => T.members.find(m => m.id === x.p.ref)?.n || x.p.n, low = l.at(-1); put(g.end, 'game', '🏆', `${g.name}結束，${l.filter(x => x.tot === l[0].tot).map(nm).join('、')}第一名`, { s: g.stake && low.tot < l[0].tot ? `${l.filter(x => x.tot === low.tot).map(nm).join('、')}要：${g.stake}` : '' }); });
   T.settles.forEach(s => put(s.date, 'settle', '🤝', s.to === FUND ? `${n(s.from)}繳公費 ${nt(s.amt)}` : `${n(s.from)}給${n(s.to)} ${nt(s.amt)}`));
   T.diary.forEach(x => put(x.d, 'diary', '✏️', `${n(x.by)}的日記`, { s: x.txt, ph: x.ph }));
   if (today >= T.end) T.cap.filter(c => !c.to).forEach(c => put(T.end, 'cap', '💌', `${n(c.by)}寫給大家的信`, { s: c.txt }));

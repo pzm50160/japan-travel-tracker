@@ -1,6 +1,6 @@
 // 離線快取：程式檔案全部存在手機裡，打開時直接用；背景檢查到新版才整批換掉。
 // 新增程式檔案時，要加進這個清單。
-const FILES = ['./', 'app.css', 'app.js', 'api.js', 'backup.js', 'config.js', 'core.js', 'data.js', 'say.js', 'geo.js', 'map.js', 'stamp.js', 'scene.js', 'place.js', 'play.js', 'push.js', 'badge.png', 'cards.js', 'film.js', 'leaflet.js', 'leaflet.css', 'sync.js', 'tools.js', 'warn.js', 'wild.js', 'refund.js', 'guide.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg', 'art/live.svg'];
+const FILES = ['./', 'app.css', 'app.js', 'api.js', 'backup.js', 'config.js', 'core.js', 'data.js', 'say.js', 'geo.js', 'map.js', 'stamp.js', 'scene.js', 'place.js', 'play.js', 'push.js', 'badge.png', 'cards.js', 'film.js', 'leaflet.js', 'leaflet.css', 'sync.js', 'tools.js', 'warn.js', 'wild.js', 'refund.js', 'guide.js', 'deal.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg', 'art/live.svg'];
 const APP = 'trip-v2-app', FONT = 'trip-v2-font', PHOTO = 'trip-v2-photo', TILE = 'trip-v2-tile', MAX = 300;   // TILE：看過的地圖留在手機裡，沒網路也看得到
 const fresh = () => Promise.all(FILES.map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status); return [f, r]; }));
 const save = async a => { const c = await caches.open(APP); for (const [f, r] of a) await c.put(f, r); };

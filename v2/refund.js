@@ -12,6 +12,10 @@ export const FIRMS = [
   { id: 'gb', n: 'Global Blue', left: 21, how: '掃說明單上的 QR 碼登錄，離開日本三週內要選好怎麼退' },
   { id: 'etc', n: '其他', how: '照收據或說明單上寫的方式登錄' }
 ];
+// 稅金通常拿得回幾成 [少, 多]。店家自己決定手續費，沒有官方統一數字；這是 2026/11～12 旅客回報和店家公告整理的，只用來估算
+const KEEP = { jtr: [.83, 1], jpr: [.4, .75], pie: [.66, .82], gb: [.75, .85] };
+export const tax = (amt, rate = 10) => Math.round(amt * rate / (100 + rate));   // 含稅價裡面的消費稅
+export const guess = (amt, id, rate = 10) => { const k = KEEP[id]; return k && amt > 0 ? k.map(x => Math.round(tax(amt, rate) * x / 10) * 10) : null; };
 export const firm = id => FIRMS.find(f => f.id === id);
 export const on = T => T.cur === 'JPY' && T.end >= SINCE;
 export const can = (T, e) => on(T) && e.amt > 0 && e.date >= SINCE && !['交通', '住宿', '門票'].includes(e.cat);   // 在日本用掉的服務不能退
@@ -24,18 +28,18 @@ export function from(T, e) {
 export const due = (T, x) => { const f = firm(x.firm); return f?.shop ? x.d : f?.days ? addDay(x.d, f.days) : f?.left ? addDay(T.end, f.left) : ''; };
 const sd = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 export function status(T, x, today) {
-  if (x.got) return { k: 'got', t: '收到了' }; if (x.off) return { k: 'off', t: '沒有退到' };
+  if (x.got) return { k: 'got', t: '收到了' }; if (x.off) return { k: 'off', t: '沒有退到' }; if (x.used) return { k: 'used', t: '有東西用掉了，不能退' };
   if (!x.cus && today > T.end) return { k: 'miss', t: '回國前沒有刷護照的紀錄' };
   if (!x.reg) { const d = due(T, x), shop = firm(x.firm)?.shop; return d && today > d ? { k: 'late', t: shop ? '沒有在店裡辦完' : '登錄期限過了' } : { k: 'reg', t: shop ? '離開店之前要辦完' : '還沒登錄' + (d ? `，${sd(d)} 前要辦` : '') }; }
   return x.cus ? { k: 'wait', t: '等錢退回來' } : { k: 'cus', t: '回國那天刷護照' };
 }
 // 還沒到門檻時回傳目前加起來多少，其他情況是 0
 export function low(T, x) { const l = T.tax.filter(y => y.who === x.who && y.d === x.d && y.shop === x.shop), s = l.reduce((a, y) => a + (+y.amt || 0), 0); return l.every(y => y.amt > 0) && s < LOW ? s : 0; }
-// 現在要提醒什麼：shop 在店裡辦完、air 刷護照再託運（eve＝明天）、due 還沒登錄（d＝最近的期限）、wait 錢還沒收到
+// 現在要提醒什麼：shop 在店裡辦完、air 刷護照再託運（eve＝明天；used＝有東西吃掉用掉的收據，官方規定要先跟海關說，不能直接刷機器）、due 還沒登錄（d＝最近的期限）、wait 錢還沒收到
 export function nag(T, me, today) {
   if (!on(T)) return []; const l = T.tax.map(x => ({ x, k: status(T, x, today).k })), my = k => l.filter(y => y.k === k && y.x.who === me).map(y => y.x), out = [];
   const shop = my('reg').filter(x => firm(x.firm)?.shop && x.d === today); if (shop.length) out.push({ k: 'shop', l: shop });
-  if (today === T.end || today === addDay(T.end, -1)) { const a = l.filter(y => ['reg', 'cus'].includes(y.k) && !y.x.cus).map(y => y.x), who = T.members.map(m => ({ id: m.id, l: a.filter(x => x.who === m.id) })).filter(w => w.l.length); if (who.length) out.push({ k: 'air', eve: today < T.end, who }); }
+  if (today === T.end || today === addDay(T.end, -1)) { const a = l.filter(y => ['reg', 'cus'].includes(y.k) && !y.x.cus).map(y => y.x), u = l.filter(y => y.k === 'used' && !y.x.cus).map(y => y.x), who = T.members.map(m => ({ id: m.id, l: a.filter(x => x.who === m.id), used: u.filter(x => x.who === m.id) })).filter(w => w.l.length || w.used.length); if (who.length) out.push({ k: 'air', eve: today < T.end, who }); }
   if (today > T.end) { const r = my('reg'), w = my('wait'); if (r.length) out.push({ k: 'due', l: r, d: r.map(x => due(T, x)).filter(Boolean).sort()[0] || '' }); if (w.length) out.push({ k: 'wait', l: w }); }
   return out;
 }

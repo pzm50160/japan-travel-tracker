@@ -42,3 +42,9 @@ test('備份還原後，收據和花費的連結不能斷，不然收到的錢�
 });
 test('複製旅程不能把上一趟的退稅帶過去', () => { assert.ok(!C.copyDocs(T([{}]), '2028-01-01', '2028-01-14').some(d => d.kind === 'tax')); });
 test('回憶錄寫「收到退稅」，不是「付了負的錢」', () => { const t = T([{ exp: ['e1'], who: 'b' }], [row('e1', 9900)]); t.exps.push(R.back(t, t.tax[0], { got: 900, date: '2027-02-24', me: 'a', id: 'x' })); const r = PL.daybook(t, 'a', '2027-02-25', 0).find(x => x.d === '2027-02-24').rows.map(x => x.x); assert.deepEqual(r, ['乙收到退稅：札幌藥妝 NT$180']); });
+test('有東西吃掉用掉：那張不能退，也不能提醒去刷；但回國當天要先跟海關說，不能直接刷機器', () => {
+  assert.equal(st({ used: 1 }).k, 'used'); assert.equal(st({ used: 1, got: 5 }).k, 'got'); assert.equal(st({ used: 1 }, '2027-03-01').k, 'used', '回國後不用再催'); const l = [{ reg: 1 }, { shop: '餅乾店', used: 1 }, { shop: '藥妝', who: 'b', used: 1 }], a = nag(l, '2027-02-24', 'c')[0]; assert.deepEqual(a.who.map(w => [w.id, w.l.map(x => x.shop), w.used.map(x => x.shop)]), [['a', ['札幌藥妝'], ['餅乾店']], ['b', [], ['藥妝']]]); assert.ok(!nag([{ used: 1, cus: 1 }], '2027-02-24').some(x => x.k === 'air'), '跟海關說過就不再提醒'); assert.deepEqual(nag(l, '2027-03-01').map(x => x.k), []);
+});
+test('大概能拿回多少：稅是含稅價裡面的 10%（食品 8%），再看哪家公司通常扣多少；不知道哪家就只算稅', () => {
+  assert.equal(R.tax(11000), 1000); assert.equal(R.tax(10800, 8), 800); const e = R.guess(11000, 'jtr'); assert.equal(e[1], 1000); assert.ok(e[0] >= 800 && e[0] < 1000); for (const f of ['pie', 'gb', 'jpr']) { const [a, b] = R.guess(11000, f); assert.ok(a < b && b < 1000 && a > 0, f); } assert.equal(R.guess(11000, ''), null); assert.equal(R.guess(11000, 'etc'), null); assert.equal(R.guess(0, 'jtr'), null);
+});

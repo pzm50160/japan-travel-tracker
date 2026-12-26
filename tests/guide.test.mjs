@@ -26,3 +26,7 @@ test('教學寫的期限直接用提醒的那一份，改一個地方兩邊都�
   assert.match(G.limit(R.firm('jtr')), new RegExp(`${R.firm('jtr').days} 天`)); assert.match(G.limit(R.firm('gb')), /離開日本.*21 天/); assert.match(G.limit(R.firm('pie')), /當天.*離開/); assert.doesNotMatch(JSON.stringify(G.HOW), /180 天|199 天|200 天|21 天/, '期限不要在教學裡再寫一次');
 });
 test('回程日期填錯、比去程還早時，不能寫出負的天數，要留給人自己填', () => { const bad = [FLY[0], doc('f9', 'flight', { no: 'IT235', date: '2027-01-09', o: 9 })]; assert.equal(G.arrive(T(bad)).days, 0); });
+test('最後一段航班從哪裡飛，就寫哪個機場怎麼退稅；不認識的機場給一般說明，不能寫成新千歲', () => {
+  const t = from => G.airport({ flights: [{ from: '桃園' }, { from }] }); assert.match(t('新千歲').n, /新千歲/); assert.match(t('CTS').n, /新千歲/); assert.match(JSON.stringify(t('新千歲').steps), /6 點/); assert.doesNotMatch(JSON.stringify(t('福岡')), /新千歲/); assert.doesNotMatch(JSON.stringify(G.airport({ flights: [] })), /新千歲/); assert.doesNotMatch(JSON.stringify(G.airport({ flights: [{ from: '新千歲' }, { from: '廣島' }] }).steps), /Visit Japan Web/, '沒有手機辦理的機場不能叫人用');
+});
+test('退稅說明要講到最容易出錯的：入境貼紙、整張收據、吃掉用掉、自己寄回去', () => { const s = JSON.stringify(G.TAX); for (const k of [/貼紙/, /整張/, /吃/, /寄/, /90 天/, /分開結帳/]) assert.match(s, k); for (const [zh, jp] of G.SAY) { assert.ok(zh && /[ぁ-んァ-ン]/.test(jp), zh); } });
