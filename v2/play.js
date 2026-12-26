@@ -1,0 +1,90 @@
+// 一起玩：給未來的信、打賭、祕密任務、同一刻、報紙、頒獎、往年今天、體感翻譯。
+// 只有計算，不碰畫面與網路，tests/play.test.mjs 直接測這支。信和任務是「畫面上鎖起來」，資料本身旅伴的手機裡都有。
+import { addDay, diffDay, md, wd, fmt, shares, toMin, nDays } from './core.js';
+import { addYear, FUND } from './tools.js';
+import { placeOf } from './place.js';
+const nt = n => fmt(n, 'TWD'), sum = (a, f) => a.reduce((s, x) => s + f(x), 0), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const name = (T, id) => T.members.find(m => m.id === id)?.n || '旅伴', isM = (T, id) => T.members.some(m => m.id === id), hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^ h >>> 16) >>> 0; };
+const inTrip = (T, d) => d >= T.start && d <= T.end;
+
+/* ── 給未來的信：旅程最後一天才能拆 ── */
+export const letters = (T, me, today) => T.cap.map(c => { const mine = c.by === me, open = today >= T.end && (!c.to || c.to === me || mine && !c.to); return { ...c, open, txt: open || mine ? c.txt : '' }; });
+
+/* ── 打賭 ── */
+export const bets = (T, me, today) => T.bet.map(b => {
+  const p = T.pick.filter(x => x.bet === b.id && isM(T, x.by) && b.opts.includes(x.v)), mine = p.find(x => x.by === me)?.v || '', done = b.opts.includes(b.ans), show = done || !!mine;
+  return { ...b, n: p.length, mine, done, show, lock: done || !!b.d && today >= b.d, who: show ? Object.fromEntries(b.opts.map(o => [o, p.filter(x => x.v === o).map(x => x.by)])) : {}, right: done ? p.filter(x => x.v === b.ans).map(x => x.by) : [] };
+});
+export function score(T) {
+  const d = bets(T, '', '').filter(b => b.done); return T.members.map(m => ({ id: m.id, ok: d.filter(b => b.right.includes(m.id)).length, all: d.filter(b => b.opts.some(o => b.who[o].includes(m.id))).length })).filter(x => x.all).sort((a, b) => b.ok - a.ok || a.all - b.all);
+}
+// 出題靈感：從行程裡有的東西想題目
+const SEEK = { ice: ['看得到流冰嗎', ['看得到', '看不到']], crane: ['看得到丹頂鶴嗎', ['看得到', '看不到']], fox: ['看得到狐狸嗎', ['看得到', '看不到']], view: ['看得到風景嗎', ['看得很清楚', '霧茫茫']] };
+export function ideas(T) {
+  const out = [], put = (q, opts, d = '') => { if (!T.bet.some(b => b.q === q) && !out.some(x => x.q === q)) out.push({ q, opts, d }); }, seen = new Set(), who = T.members.map(m => m.n);
+  T.days.forEach(day => day.items.forEach(i => { const s = T.spots[i.spot]?.name || '', a = placeOf(s), k = SEEK[a] && a !== 'view' ? a : placeOf(i.txt); if (!SEEK[k] || seen.has(k)) return; seen.add(k); put(`${md(day.date)} ${SEEK[k][0]}？`, SEEK[k][1], day.date); }));
+  if (who.length > 1) { put('誰會第一個喊累？', who); put('誰會買最多伴手禮？', who); put('誰會最常睡過頭？', who); }
+  if (T.budget) put('最後會超出預算嗎？', ['會', '剛剛好', '還有剩'], T.end); return out;
+}
+
+/* ── 祕密任務：每人每天一張，晚上公布 ── */
+export const REVEAL = 21 * 60;   // 晚上九點公布
+export function draw(T, list, rnd, { cold, car, not } = {}) {
+  const fit = list.filter(([t, k]) => t !== not && (!k || k === 'cold' && cold || k === 'car' && car)), used = new Set(T.quest.map(q => q.t)), left = fit.filter(([t]) => !used.has(t)), l = left.length ? left : fit.length ? fit : list; return l[Math.floor(rnd() * l.length)][0];
+}
+export const quests = (T, me, today, min) => T.quest.map(q => ({ ...q, t: q.by === me || q.ok || q.d < today || q.d === today && min >= REVEAL ? q.t : '' })).sort((a, b) => b.d.localeCompare(a.d));
+
+/* ── 同一刻：每天一個隨機時間，由旅程和日期算出來，不用連線每支手機也一樣 ── */
+const ON = 20;   // 幾分鐘內拍的算準時
+export const moment = (T, d) => 600 + hash('snap' + T.id + d) % 600;
+export function snapState(T, me, d, min) {
+  if (!inTrip(T, d)) return null; const mine = T.snap.find(s => s.d === d && s.by === me), at = moment(T, d); return mine ? { k: 'done', at } : min < at ? { k: 'wait' } : { k: min <= at + ON ? 'now' : 'late', at };
+}
+export const rolls = T => [...new Set(T.snap.map(s => s.d))].sort().map(d => { const at = T.snap.find(s => s.d === d && s.at != null)?.at ?? moment(T, d); return { d, at, cells: T.members.map(m => { const s = T.snap.find(x => x.d === d && x.by === m.id), l = s ? toMin(s.t) - at : 0; return { m: m.id, ph: s?.ph || '', id: s?.id, late: l > ON ? l : 0 }; }) }; });
+
+/* ── 頒獎典禮 ── */
+export function awards(T) {
+  const ids = T.members.map(m => m.id), out = [], cnt = (a, f = x => x.by) => id => a.filter(x => f(x) === id).length, part = c => { const a = T.exps.filter(e => c.includes(e.cat)); return id => Math.round(sum(a, e => shares(e)[id] || 0)); };
+  const give = (k, t, f, why) => { const v = ids.map(id => [id, f(id)]), top = Math.max(0, ...v.map(x => x[1])), who = v.filter(x => x[1] === top).map(x => x[0]); if (top > 0 && (ids.length === 1 || who.length < ids.length)) out.push({ k, t, who, why: why(top, who) }); };
+  const big = [...T.exps].filter(e => isM(T, e.by)).sort((a, b) => b.twd - a.twd)[0], pics = [...T.diary.flatMap(d => (d.ph || []).map(() => d.by)), ...T.stamp.filter(s => s.ph).map(s => s.by), ...T.snap.map(s => s.by)], win = Object.fromEntries(score(T).map(x => [x.id, x.ok])), quick = rolls(T).flatMap(r => r.cells.filter(c => c.ph && !c.late).map(c => c.m)), late = [...T.exps].filter(e => e.time >= '21:00' && isM(T, e.by));
+  give('pay', '人體提款機獎', cnt(T.exps), n => `先幫大家付了 ${n} 筆`); if (big && ids.length > 1) out.push({ k: 'big', t: '一擲千金獎', who: [big.by], why: `「${big.name}」一次付了 ${nt(big.twd)}` });
+  give('eat', '美食家獎', part(['餐飲']), n => `吃掉了 ${nt(n)}`); give('shop', '血拼王獎', part(['購物', '藥品', '超市']), n => `買了 ${nt(n)} 的東西`); give('photo', '攝影大師獎', cnt(pics, x => x), n => `留下 ${n} 張照片`); give('pen', '金筆獎', cnt(T.diary), n => `寫了 ${n} 篇日記`);
+  give('stamp', '足跡王獎', cnt(T.stamp), n => `蓋了 ${n} 個章`); give('quest', '祕密特務獎', cnt(T.quest.filter(q => q.ok)), n => `完成 ${n} 個祕密任務`); give('bet', '神預言獎', id => win[id] || 0, n => `猜對 ${n} 題`); give('snap', '秒殺快門獎', cnt(quick, x => x), n => `${n} 次準時拍到同一刻`); give('night', '夜貓子獎', cnt(late), n => `晚上九點後還花了 ${n} 次錢`);
+  const none = ids.filter(id => !out.some(x => x.who.includes(id))); if (none.length) out.push({ k: 'mate', t: '最佳旅伴獎', who: none, why: '有你在，這趟旅行才完整' }); return out;
+}
+export const awardText = T => `「${T.name}」頒獎典禮\n${awards(T).map(a => `🏆 ${a.t}：${a.who.map(id => name(T, id)).join('、')}（${a.why}）`).join('\n')}`;
+
+/* ── 旅行報紙 ── */
+const acts = (T, d) => ({ exp: T.exps.filter(e => e.date === d), dy: T.diary.filter(x => x.d === d), st: T.stamp.filter(x => x.d === d), sn: T.snap.filter(x => x.d === d), qu: T.quest.filter(x => x.d === d && x.ok) });
+export const issues = (T, today) => T.days.map(d => d.date).filter(d => d <= today && Object.values(acts(T, d)).some(a => a.length));
+const AD = ['徵求會摺地圖的旅伴，待遇：一支冰淇淋', '出售：多帶的三雙襪子，全新沒穿過', '尋物：昨天說好早起的決心', '本報提醒：充電線要記得從插座拔下來', '徵文：今天最好吃的是什麼？', '免費教學：如何把行李箱坐到關起來', '誠徵副駕駛，不可以睡著', '廣告招租，這裡看到的人都很閒'];
+export function paper(T, d, w) {
+  const a = acts(T, d), day = T.days.find(x => x.date === d), h = hash(T.id + d), out = [], deg = n => String(Math.round(n)).replace('-', '−') + '°', big = [...a.exp].sort((x, y) => y.twd - x.twd)[0], tot = sum(a.exp, e => e.twd);
+  a.dy.forEach(x => { const s = x.txt.split(/(?<=[。！？!?])|\n/)[0].trim(); if (s) out.push({ h: `${name(T, x.by)}：「${[...s].length > 24 ? [...s].slice(0, 23).join('') + '…' : s.replace(/。$/, '')}」`, t: x.txt.trim() === s && [...s].length <= 24 ? '記者追問細節，當事人笑而不答。' : x.txt, by: `${name(T, x.by)}／特派報導` }); });
+  if (big?.twd > 0) { const n = big.by === FUND ? '公費' : name(T, big.by); out.push(big.cat === '餐飲' ? { h: `「${big.name}」上桌，${nt(big.twd)} 一口氣吃掉`, t: `今天最大的一筆花在吃，由${n}先付。${big.store && big.store !== big.name ? `地點在${big.store}。` : ''}味道如何，請看當事人的表情。` } : { h: `${n}出手，${nt(big.twd)} 拿下「${big.name}」`, t: `這是今天最大的一筆，${big.store && big.store !== big.name ? `發生在${big.store}，` : ''}帳已經記好，請大家放心。` }); }
+  if (a.st.length) out.push({ h: a.st.length > 1 ? `一天攻下 ${a.st.length} 個景點` : `成功抵達${a.st[0].n}`, t: `集章冊今天多了${a.st.map(s => `「${s.n}」`).join('、')}。` });
+  a.qu.forEach(q => out.push({ h: `祕密任務曝光，${name(T, q.by)}得手`, t: `任務內容是「${q.t}」，本人表示過程驚險。` })); if (a.sn.length) out.push({ h: `同一刻，${a.sn.length} 個人都在做什麼？`, t: `${a.sn.map(s => name(T, s.by)).join('、')}交出了今天的照片。` });
+  const k = a.dy.length && out.length > a.dy.length ? h % 3 === 0 ? a.dy.length : h % a.dy.length : 0, [top] = out.splice(k, 1);
+  return { no: issues(T, d).length, d, area: day?.area || '', title: day?.title || '', head: top?.h || '平安的一天', lead: top?.t || '今天沒有大新聞，就是最好的新聞。', by: top?.by || '本報記者', wx: w ? `最高 ${deg(w.hi)}　最低 ${deg(w.lo)}${Math.round(w.s || 0) ? `　新雪 ${Math.round(w.s)} 公分` : ''}` : '', pic: a.dy.flatMap(x => x.ph || [])[0] || a.st.find(s => s.ph)?.ph || a.sn[0]?.ph || '', items: out, money: a.exp.length ? `今天花了 ${nt(tot)}，共 ${a.exp.length} 筆` : '', ad: AD[h % AD.length] };
+}
+export const PAPER_CSS = `.news{background:#F6EFDD;color:#2E2A26;padding:18px 16px;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;line-height:1.75;break-inside:avoid}.news *{color:inherit}.news .mast{text-align:center;border-bottom:4px double #2E2A26;padding-bottom:8px}.news .mast b{display:block;font-size:30px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}.news .mast span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:14px;border-top:1px solid #2E2A26;margin-top:6px;padding-top:5px}.news h3{font-size:27px;font-weight:700;line-height:1.35;margin:14px 0 4px;overflow-wrap:anywhere}.news .by{font-size:14px;margin-bottom:8px}.news img{display:block;width:100%;max-height:420px;object-fit:cover;filter:grayscale(1) contrast(1.08) sepia(.18);border:1px solid #2E2A26;margin:8px 0}.news p{white-space:pre-wrap;overflow-wrap:anywhere;text-align:justify}.news .cols{margin-top:14px;border-top:2px solid #2E2A26}.news .cols section{margin:0;padding:10px 0;border-bottom:1px solid #A79C86}.news h4{font-size:19px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}.news .foot2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;font-size:14px}.news .foot2 div{border:1px solid #2E2A26;padding:8px}.news .foot2 b{display:block;font-weight:700}`;
+export const paperHtml = (p, T, img = u => u) => `<article class="news"><div class="mast"><b>${esc(T.name)}日報</b><span><i style="font-style:normal">第 ${p.no} 號</i><i style="font-style:normal">${p.d.replaceAll('-', '/')}（${wd(p.d)}）</i><i style="font-style:normal">${esc(p.area || '旅途中')}</i></span></div><h3>${esc(p.head)}</h3><p class="by">${esc(p.by)}</p>${p.pic ? `<img src="${esc(img(p.pic))}" alt="今天的照片">` : ''}<p>${esc(p.lead)}</p>${p.items.length ? `<div class="cols">${p.items.map(x => `<section><h4>${esc(x.h)}</h4><p>${esc(x.t)}</p></section>`).join('')}</div>` : ''}<div class="foot2"><div><b>${p.wx ? '天氣' : '今日行程'}</b>${esc(p.wx || p.title || '自由活動')}${p.money ? `<br>${esc(p.money)}` : ''}</div><div><b>分類廣告</b>${esc(p.ad)}</div></div></article>`;
+export const bookHtml = (T, l, img) => `<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>${esc(T.name)}日報</title><style>*{box-sizing:border-box;margin:0}body{background:#fff;max-width:760px;margin:0 auto;padding:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}${PAPER_CSS}.news{margin-bottom:18px}.news+.news{break-before:page}</style></head><body>${l.map(p => paperHtml(p, T, img)).join('')}</body></html>`;
+
+/* ── 往年今天 ── */
+export function yearsAgo(T, today) {
+  const y = +today.slice(0, 4), day = T.days.find(d => { const n = y - +d.date.slice(0, 4); return n >= 1 && addYear(d.date, n) === today; }); if (!day) return null; const a = acts(T, day.date), pre = !!day.pre;
+  return { y: y - +day.date.slice(0, 4), date: day.date, day, no: pre ? 0 : diffDay(T.start, day.date) + 1, of: nDays(T), twd: sum(a.exp, e => e.twd), n: a.exp.length, txt: a.dy.find(x => x.txt)?.txt || '', pic: a.dy.flatMap(x => x.ph || [])[0] || a.st.find(s => s.ph)?.ph || a.sn[0]?.ph || '' };
+}
+
+/* ── 體感翻譯 ── */
+const FEEL = [[38, '像站在烤箱門口，多喝水，少曬太陽'], [33, '像洗完熱水澡沒開電扇'], [28, '走幾步就流汗，短袖就好'], [22, '最舒服的溫度'], [16, '像冷氣開太強的辦公室，帶件薄外套'], [10, '像台北冬天的晚上，外套要穿'], [4, '跟冰箱的冷藏室差不多'], [-3, '像站在打開的冰箱前面吹風，帽子手套戴上'], [-10, '鼻子和耳朵會凍到發紅，圍巾拉高一點'], [-17, '快跟冷凍庫一樣冷，頭髮濕濕的會結冰'], [-25, '跟家裡的冷凍庫一樣冷，露出來的皮膚會刺痛'], [-Infinity, '比冷凍庫還冷，臉也要包起來，別在外面站太久']];
+export const feels = n => n == null ? '' : FEEL.find(([v]) => n >= v)[1];
+
+/* ── 首頁提醒：現在有什麼可以一起玩。seen：這支手機已經看過的 ── */
+export function nudges(T, me, d, min, seen = {}) {
+  if (T.archived || !isM(T, me)) return []; const out = [], trip = inTrip(T, d), s = snapState(T, me, d, min), after = d >= T.end && d <= addDay(T.end, 7), op = letters(T, me, d).filter(x => x.open).length, left = d <= T.end ? bets(T, me, d).filter(b => !b.mine && !b.lock).length : 0;
+  if (s?.k === 'now' || s?.k === 'late') out.push({ k: 'snap', at: s.at, now: s.k === 'now' }); if (trip && !T.quest.some(q => q.d === d && q.by === me)) out.push({ k: 'quest' });
+  if (after && op && !seen.open) out.push({ k: 'open', n: op }); if (after && T.exps.length && !seen.award) out.push({ k: 'award' }); if (left) out.push({ k: 'bet', n: left });
+  if (d < T.start && diffDay(d, T.start) <= 14 && !T.cap.some(c => c.by === me)) out.push({ k: 'cap' }); return out;
+}

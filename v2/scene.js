@@ -2,6 +2,7 @@
 import { clock, toMin, addDay } from './core.js';
 import { rideOf } from './map.js';
 import { art, placeName, placeOf } from './place.js';
+import { ll, dist } from './geo.js';
 export { placeOf, PLACES } from './place.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = Math.PI / 180, days = d => d / 864e5 + 2440587.5 - 2451545, mod = (a, n) => ((a % n) + n) % n;
@@ -28,6 +29,14 @@ export function sceneOf({ when, lat, lon, tz = 0, code, lo }) {
 
 // 那一天要畫什麼：怎麼去、要去哪裡。給 min（現在幾點，分鐘）就看接下來的行程，不給就看一整天
 const ORDER = ['plane', 'ship', 'train', 'bus', 'car', 'walk'];
+const kindOf = (T, i) => { const k = placeOf(T.spots[i.spot]?.name || ''); return (!k || k === 'view') && placeOf(i.txt) || k; }, DECO = ['ice', 'crane', 'spa'];
+// 人在哪裡，風景就換成那裡：流冰的海、飛過的鶴、溫泉的熱氣。near 是定位抓到的地方；沒有定位就看行程走到哪一站
+export function decoOf(T, date, min, near = '') {
+  const items = T.days.find(d => d.date === date)?.items || [], at = clock(items), hit = k => DECO.includes(k) ? k : ''; if (near) return hit(near); if (min == null) return items.map(i => hit(kindOf(T, i))).find(Boolean) || '';
+  const gone = items.filter((_, i) => at[i] != null && at[i] <= min).at(-1) || items[0]; return gone ? hit(kindOf(T, gone)) : '';
+}
+export function nearKind(T, p, max = 3) { let b = null; T.days.forEach(d => d.items.forEach(i => { const q = ll(T.spots[i.spot]), k = q && kindOf(T, i), n = q && dist(p, q); if (k && n <= max && (!b || n < b[0])) b = [n, k]; })); return b?.[1] || ''; }
+export const pileOf = cm => !(cm >= 1) ? 0 : cm < 30 ? 1 : cm < 80 ? 2 : 3;   // 現場積雪多深，畫成三級
 export function dayScene(T, date, min) {
   const now = min != null, items = T.days.find(d => d.date === date)?.items || [], at = clock(items), beds = new Set(T.hotels.map(h => h.spot)), left = now ? items.filter((_, i) => at[i] == null || at[i] > min) : items, gone = now ? items.filter((_, i) => at[i] != null && at[i] <= min).reverse() : [];
   const fly = T.flights.some(f => { if (f.date !== date) return false; if (!now) return true; const a = toMin(f.ft), b = toMin(f.tt); return a != null && min >= a - 180 && min <= (b == null ? a + 180 : b < a ? b + 1440 : b); }), rides = a => a.flatMap(i => i.tr?.length ? [rideOf(now ? i.tr[0] : i.tr.find(x => x) || '')] : []);
@@ -65,20 +74,25 @@ function paint(s, who) {
   if (clear && night) { const wax = s.moon <= .5, p = wax ? s.moon : 1 - s.moon, k = Math.cos(2 * Math.PI * p); orb = `<g class="moon" transform="translate(112 66)${wax === !s.south ? '' : ' scale(-1 1)'}"><circle r="27" fill="#3F4B7A" stroke="#FFF3CF" stroke-width="1.5"/>${p > .02 ? `<path d="M0-27A27 27 0 0 1 0 27A${(27 * Math.abs(k)).toFixed(1)} 27 0 0 ${k > 0 ? 0 : 1} 0-27z" fill="#FBE7A8"/>` : ''}</g>`; }
   const cap = s.land === 'snow' || s.land === 'spring' ? '<path d="M132 108L160 78 190 108 176 116 162 106 148 117zM470 122L496 96 520 122 506 127 494 120 482 128z" fill="#fff"/>' : '';
   const hills = land('M0 214L70 160 100 178 160 78 236 178 290 138 344 196 410 158 440 176 496 96 562 184 600 164 640 214', far) + cap, mid = land('M0 206C60 176 130 172 200 196S330 224 420 196 570 176 640 206', near) + `${[[34, 196, .9], [92, 184, 1.15], [236, 206, .85], [372, 212, 1.05], [410, 202, .8], [540, 187, 1.2], [596, 192, .85]].filter(t => !spots.some((_, i) => Math.abs(t[0] - at[i]) < 74)).map(t => tree(...t, s.land)).join('')}`;
+  // 現場的樣子：流冰換掉樹林，鶴飛過天空，溫泉從地上冒熱氣；積雪堆在路邊和車頂
+  const road = !air && !sea, floe = (x, y, w) => `<path d="M${x} ${y}l${w * .2}-8h${w * .5}l${w * .3} 9-${w * .25} 8h-${w * .55}z" fill="#F4FBFE" ${L}/>`, coast = `<path d="M-5 184H645V312H-5z" fill="#7FB7D1"/><path d="M-5 184H645" ${L}/>` + [[8, 200, 92], [120, 194, 66], [206, 208, 104], [330, 196, 80], [430, 210, 96], [548, 198, 84], [60, 219, 70], [300, 221, 72], [510, 222, 78]].map(a => floe(...a)).join('');
+  const bird = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-6 2Q-28-26-52-20-36-6-4 8zM6 2Q22-30 50-30 36-8 8 8z" fill="#fff" ${L}/><path d="M-52-20q10 0 18 5l-8 5zM50-30q-10 2-18 7l9 4z" fill="${K}"/><path d="M-26 8Q0-4 30 4l24-6 8 3-30 9Q6 22-26 8z" fill="#fff" ${L}/><path d="M56-3l8 1-2 3z" fill="#E8604C"/><path d="M-24 8l-26 6" ${L}/></g>`, hot = [40, 190, 300, 470, 590].map((x, i) => `<g class="puff" style="--d:${-i * .7}s" fill="#fff" opacity=".9"><circle cx="${x}" cy="${212 - i % 2 * 8}" r="12"/><circle cx="${x + 12}" cy="${190 - i % 2 * 8}" r="16"/><circle cx="${x - 4}" cy="${166 - i % 2 * 8}" r="11"/></g>`).join('');
+  const bank = (y, h, n) => land(`M0 ${y}${`q${640 / n / 2}-${h} ${640 / n} 0`.repeat(n)}`, '#fff').replace('V312', `V${y + 2}`), ROOF = { car: 'M262 142Q264 126 290 130 316 120 342 129 368 126 370 142 316 148 262 142z', bus: 'M192 124Q196 106 240 111 300 101 370 110 440 104 450 124 320 130 192 124z', train: 'M200 126Q206 108 260 113 330 103 400 112 456 106 466 126 330 132 200 126z' };
   const wave = (y, f) => land(`M0 ${y}${'q20-12 40 0t40 0'.repeat(8)}`, f), puffs = (y, k) => [0, 118, 236, 372, 500].map((x, i) => cloud(x + i % 2 * 14, y + i % 3 * 9, k + i % 2 * .5, cf)).join('');
   const put = y => spots.map((k, i) => `<g data-place="${k}" transform="translate(${at[i]} ${y})">${art(k, night)}</g>`).join('');   // 要去的地方畫在路邊，跟著風景一起捲過去
   const tone = g => TINT[s.time] ? mix(g, TINT[s.time]) : g;
   const lay = [], sights = (y, sec) => lay.push({ g: tone(put(y)), s: sec, place: true }), add = (g, sec = 0, y = 0) => lay.push({ g: y ? `<g transform="translate(0 ${y})">${g}</g>` : g, s: sec });
   if (air) { add(tone(hills), 90, 70); sights(258, 40); add(puffs(232, 1.7), 26); } else if (sea) { add(tone(hills), 110, 26); sights(236, 44); add(tone(wave(222, '#A9D2E6')), 16); } else {
-    add(tone(hills), 90); add(tone(mid), 34); sights(222, 34); add(tone(`<path d="M-5 226H645V305H-5z" fill="${floor}" ${L}/>` + (ride === 'train' ? `<path d="M0 252H640" stroke="${K}" stroke-width="5"/>` : `<path d="M-5 244H645V284H-5z" fill="${s.land === 'snow' ? '#A9B4BB' : '#9BA0A0'}" ${L}/>`)));
+    add(tone(hills), 90); add(tone(s.deco === 'ice' ? coast : mid), 34); if (s.deco === 'crane') add(tone(bird(120, 70, .8) + bird(230, 104, .6) + bird(470, 62, .7)), 22); if (s.deco === 'spa') add(tone(hot), 34); sights(222, 34); add(tone(`<path d="M-5 226H645V305H-5z" fill="${floor}" ${L}/>` + (ride === 'train' ? `<path d="M0 252H640" stroke="${K}" stroke-width="5"/>` : `<path d="M-5 244H645V284H-5z" fill="${s.land === 'snow' ? '#A9B4BB' : '#9BA0A0'}" ${L}/>`)));
     if (ride === 'train') add(tone(Array.from({ length: 16 }, (_, i) => `<path d="M${i * 40 + 8} 252l-7 12h16l7-12z" fill="#C79E74" ${L}/>`).join('')), 3.2); else add(tone(Array.from({ length: 8 }, (_, i) => `<path d="M${i * 80 + 10} 266h38" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`).join('')), ride === 'walk' ? 12 : 4);
   }
-  lay.push({ g: RIDE[ride](who, night), s: 0, ride: true }); if (sea) add(tone(wave(244, '#5AA9CC')), 9); if (air) add(puffs(272, 2.2), 13);
+  if (road && s.pile > 1) add(tone(bank(246, s.pile > 2 ? 58 : 30, 7)), ride === 'walk' ? 12 : 4);
+  lay.push({ g: RIDE[ride](who, night) + (s.pile && ROOF[ride] ? `<path class="pile" d="${ROOF[ride]}" fill="#fff" ${L}/>` : ''), s: 0, ride: true }); if (sea) add(tone(wave(244, '#5AA9CC') + (s.deco === 'ice' ? [[20, 270, 110], [180, 284, 80], [300, 266, 96], [440, 282, 120], [570, 264, 66]].map(a => floe(...a)).join('') : '')), 9); if (air) add(puffs(272, 2.2), 13);
   const drops = (n, f) => Array.from({ length: n }, () => f((r() * 700 - 20).toFixed(0), r(), (r() * 290).toFixed(0))).join('');
   const fall = s.wx === 'snow' ? drops([0, 28, 54, 100][s.snow || 2], (x, q, y) => `<circle class="flake" cx="${x}" cy="${y}" r="${(q * [0, 3, 4.5, 6.5][s.snow || 2] + [0, 2, 2.4, 3][s.snow || 2]).toFixed(1)}" fill="#fff" stroke="${K}" stroke-width=".8" style="--y:${y}px;--s:${((9 - q * 5) * [0, 1, .8, .55][s.snow || 2]).toFixed(1)}s;--d:${-(r() * 9).toFixed(1)}s"/>`) : s.wx === 'rain' || s.wx === 'storm' ? drops(32, (x, q, y) => `<path class="drop" d="M${x} ${y}l-7 20" stroke="${night ? '#A9C6E8' : '#4F87A6'}" stroke-width="2.6" stroke-linecap="round" style="--y:${y}px;--s:${(1.1 - q * .4).toFixed(2)}s;--d:${-(r() * 2).toFixed(2)}s"/>`) : '';
   const fog = s.wx === 'fog' ? '<g class="fog" fill="#fff" opacity=".62"><rect x="-60" y="120" width="520" height="34" rx="17"/><rect x="180" y="164" width="560" height="40" rx="20"/><rect x="-80" y="214" width="600" height="30" rx="15"/></g>' : '', bolt = s.wx === 'storm' ? `<path class="bolt" d="M470 36l-34 58h24l-18 50 54-68h-26l26-40z" fill="#F6D27A" ${L}/>` : '';
   const clouds = [[60, 40, .8], [330, 26, 1], [520, 74, .7], ...(dull ? [[180, 70, 1.2], [430, 44, 1.4]] : [])].map(c => cloud(...c, dull && !night && s.wx !== 'cloud' ? '#EDF1F3' : cf)).join('');
-  return { top, sky: `<rect width="640" height="300" fill="${top}"/><path d="M0 130Q160 96 320 126T640 118V300H0z" fill="${low}"/>${stars}${orb}${bolt}`, lay: [{ g: clouds, s: s.wx === 'clear' ? 80 : 60 }, ...lay], over: fall + fog, open: `<svg xmlns="http://www.w3.org/2000/svg" class="scene" data-time="${s.time}" data-wx="${s.wx}" data-land="${s.land}" data-ride="${ride}" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="插圖：${TIME[s.time]}${WX[s.wx]}，大家${NAME[ride]}前進${spots.length ? '，要去' + spots.map(placeName).join('、') : ''}">`, sway: sea ? 'sail' : air ? 'glide' : ride === 'walk' ? '' : 'bump' };
+  return { top, sky: `<rect width="640" height="300" fill="${top}"/><path d="M0 130Q160 96 320 126T640 118V300H0z" fill="${low}"/>${stars}${orb}${bolt}`, lay: [{ g: clouds, s: s.wx === 'clear' ? 80 : 60 }, ...lay], over: fall + fog, open: `<svg xmlns="http://www.w3.org/2000/svg" class="scene" data-time="${s.time}" data-wx="${s.wx}" data-land="${s.land}" data-ride="${ride}" data-deco="${s.deco || ''}" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="插圖：${TIME[s.time]}${WX[s.wx]}，大家${NAME[ride]}前進${spots.length ? '，要去' + spots.map(placeName).join('、') : ''}">`, sway: sea ? 'sail' : air ? 'glide' : ride === 'walk' ? '' : 'bump' };
 }
 // 點一下封面：喊一聲，再從車子底下噴出一圈小東西（下雪天是雪）
 const SAY = { car: '叭叭！', bus: '叭叭！', train: '噹噹！', ship: '嗚——！', plane: '咻——！', walk: '走囉！' }, MORE = ['出發囉！', '衝啊！', '好好玩！'];

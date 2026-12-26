@@ -1,0 +1,82 @@
+// 一起玩：給未來的信、打賭、祕密任務、同一刻、報紙、頒獎、往年今天、體感翻譯
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import * as C from '../v2/core.js'; import * as P from '../v2/play.js'; import * as S from '../v2/scene.js'; import * as BK from '../v2/backup.js';
+const mem = Object.fromEntries([['a', '甲'], ['b', '乙'], ['c', '丙']].map(([id, name]) => [id, { id, name, emoji: '😊' }]));
+const row = (id, amount, o = {}) => ({ id, name: id, amount, amount_twd: Math.round(amount * .2), currency: 'JPY', date: '2027-02-10', cat: '餐飲', pay: '現金', store: '', notes: null, payer_id: 'a', split_mode: 'equal', participants: { a: true, b: true, c: true }, created_by: 'a', time_min: null, sort_order: 700, ...o });
+const make = (docs = [], exp = [], me = 'a', t = {}) => C.build({ trip: { id: 't', name: '旅程', start_date: '2027-02-10', end_date: '2027-02-12', rate: .2, budget: 50000, currency: 'JPY', ...t }, me, mem, exp: Object.fromEntries(exp.map(e => [e.id, e])), doc: Object.fromEntries(docs.map(([id, kind, data]) => [id, { id, kind, data }])) });
+const PL2 = T => P.paper(T, '2027-02-10');
+const PH = 'https://x.test/storage/v1/object/public/r/1.jpg';
+
+/* 給未來的信 */
+test('信：最後一天之前只有寫的人看得到內容；最後一天才能拆；指定收信人的信，別人永遠看不到內容', () => {
+  const d = [['cap:1', 'cap', { by: 'a', txt: '給大家的話' }], ['cap:2', 'cap', { by: 'b', to: 'c', txt: '悄悄話' }]], see = (me, day) => P.letters(make(d, [], me), me, day).map(x => [x.id, x.open, x.txt]);
+  assert.deepEqual(see('a', '2027-02-11'), [['cap:1', false, '給大家的話'], ['cap:2', false, '']]); assert.deepEqual(see('c', '2027-02-11'), [['cap:1', false, ''], ['cap:2', false, '']]);
+  assert.deepEqual(see('a', '2027-02-12'), [['cap:1', true, '給大家的話'], ['cap:2', false, '']]); assert.deepEqual(see('c', '2027-02-12'), [['cap:1', true, '給大家的話'], ['cap:2', true, '悄悄話']]);
+});
+test('信跟著旅程改期：回程延後，就晚一點才能拆', () => { const d = [['cap:1', 'cap', { by: 'a', txt: 'x' }]]; assert.equal(P.letters(make(d, [], 'b'), 'b', '2027-02-12')[0].open, true); assert.equal(P.letters(make(d, [], 'b', { end_date: '2027-02-14' }), 'b', '2027-02-12')[0].open, false); });
+
+/* 打賭 */
+const bet = (o = {}) => ['bt1', 'bet', { by: 'a', q: '看得到流冰嗎？', opts: ['看得到', '看不到'], ...o }], pick = (m, v) => ['pick:bt1:' + m, 'pick', { bet: 'bt1', by: m, v }];
+test('打賭：自己還沒押之前，看不到別人押什麼，只知道有幾個人押了；押了才看得到', () => { const d = [bet(), pick('b', '看得到')], x = P.bets(make(d), 'a', '2027-02-01')[0], y = P.bets(make(d), 'b', '2027-02-01')[0]; assert.equal(x.n, 1); assert.equal(x.show, false); assert.deepEqual(x.who, {}); assert.equal(y.mine, '看得到'); assert.equal(y.by, 'a'); assert.deepEqual(y.who, { 看得到: ['b'], 看不到: [] }); });
+test('打賭：有揭曉日的，到那天就不能再改；公布答案後也不能改，猜對的列出來', () => {
+  assert.equal(P.bets(make([bet({ d: '2027-02-11' })]), 'a', '2027-02-10')[0].lock, false); assert.equal(P.bets(make([bet({ d: '2027-02-11' })]), 'a', '2027-02-11')[0].lock, true);
+  const x = P.bets(make([bet({ ans: '看不到' }), pick('a', '看得到'), pick('b', '看不到'), pick('gone', '看不到')]), 'c', '2027-02-01')[0]; assert.equal(x.lock, true); assert.equal(x.show, true); assert.deepEqual(x.right, ['b'], '已經移除的旅伴不算');
+});
+test('打賭：改了選項後，押在舊選項的不算數，要重押', () => { const x = P.bets(make([bet({ opts: ['會', '不會'] }), pick('a', '看得到')]), 'a', '2027-02-01')[0]; assert.equal(x.mine, ''); assert.equal(x.n, 0); });
+test('猜對次數：只算有公布答案的題目', () => { const T = make([bet({ ans: '看得到' }), pick('a', '看得到'), pick('b', '看不到'), ['bt2', 'bet', { by: 'a', q: '?', opts: ['1', '2'] }], ['pick:bt2:a', 'pick', { bet: 'bt2', by: 'a', v: '1' }]]); assert.deepEqual(P.score(T), [{ id: 'a', ok: 1, all: 1 }, { id: 'b', ok: 0, all: 1 }]); });
+test('出題靈感從行程來：有流冰就問流冰、有設預算才問預算；出過的不再出現', () => {
+  const ice = ['i1', 'item', { d: '2027-02-11', o: 1, txt: '搭船看流冰' }], q = T => P.ideas(T).map(x => x.q).join(); assert.match(q(make([ice])), /2\/11.*流冰/); assert.doesNotMatch(q(make()), /流冰/); assert.match(q(make()), /預算/); assert.doesNotMatch(q(make([], [], 'a', { budget: 0 })), /預算/);
+  const one = P.ideas(make([ice]))[0]; assert.ok(one.opts.length >= 2); assert.ok(!q(make([ice, ['bt9', 'bet', { by: 'a', ...one }]])).includes(one.q)); assert.ok(P.ideas(make()).some(x => x.opts.join() === '甲,乙,丙'), '有一題的選項是旅伴');
+});
+
+/* 祕密任務 */
+const LIST = [['甲任務'], ['乙任務'], ['雪任務', 'cold'], ['開車任務', 'car']];
+test('抽任務：不會抽到這趟抽過的；冬天才有雪地任務、有開車才有開車任務；全部抽完就重頭來', () => {
+  const all = (T, o) => new Set(Array.from({ length: 40 }, (_, i) => P.draw(T, LIST, () => i / 40, o))); assert.deepEqual([...all(make(), {})].sort(), ['乙任務', '甲任務'].sort()); assert.deepEqual([...all(make([['quest:2027-02-10:b', 'quest', { d: '2027-02-10', by: 'b', t: '甲任務' }]]), {})], ['乙任務']);
+  assert.ok(all(make(), { cold: true }).has('雪任務')); assert.ok(all(make(), { car: true }).has('開車任務')); assert.ok(P.draw(make(LIST.map(([t], i) => ['quest:2027-02-0' + i + ':b', 'quest', { d: '2027-02-10', by: 'b', t }])), LIST, () => 0, {}));
+});
+test('任務是祕密：當天晚上九點前別人看不到內容；完成了或過了九點、隔天就公布', () => {
+  const T = o => make([['quest:2027-02-10:b', 'quest', { d: '2027-02-10', by: 'b', t: '拍到狐狸', ...o }]]), see = (o, me, d, h) => P.quests(T(o), me, d, h * 60)[0].t; assert.equal(see({}, 'a', '2027-02-10', 20), ''); assert.equal(see({}, 'b', '2027-02-10', 8), '拍到狐狸'); assert.equal(see({ ok: true }, 'a', '2027-02-10', 8), '拍到狐狸'); assert.equal(see({}, 'a', '2027-02-10', 21), '拍到狐狸'); assert.equal(see({}, 'a', '2027-02-11', 1), '拍到狐狸');
+});
+
+/* 同一刻 */
+test('同一刻：同一天每支手機算出來的時間一樣，每天不同，都在早上十點到晚上八點之間', () => { const l = Array.from({ length: 60 }, (_, i) => P.moment({ id: 't' }, C.addDay('2027-02-10', i))); assert.deepEqual(l, Array.from({ length: 60 }, (_, i) => P.moment({ id: 't' }, C.addDay('2027-02-10', i)))); assert.ok(l.every(m => Number.isInteger(m) && m >= 600 && m < 1200)); assert.ok(new Set(l).size > 40); assert.notEqual(P.moment({ id: 'x' }, '2027-02-10'), P.moment({ id: 't' }, '2027-02-10')); });
+test('同一刻：時間到之前不透露，到了可以拍，過了二十分鐘算補拍，拍過就完成；不在旅程中沒有', () => {
+  const T = make(), m = P.moment(T, '2027-02-10'), st = (n, t = T, d = '2027-02-10') => P.snapState(t, 'a', d, n)?.k; assert.equal(st(m - 1), 'wait'); assert.equal(P.snapState(T, 'a', '2027-02-10', m - 1).at, undefined, '不能洩漏時間'); assert.equal(st(m), 'now'); assert.equal(st(m + 20), 'now'); assert.equal(st(m + 21), 'late'); assert.equal(st(m, T, '2027-02-13'), undefined);
+  assert.equal(st(m, make([['snap:2027-02-10:a', 'snap', { d: '2027-02-10', by: 'a', ph: PH, t: '12:00' }]])), 'done');
+});
+test('同一刻的長卷：一天一排，每位旅伴都有一格，沒拍的留空；超過二十分鐘的標出晚幾分鐘', () => { const T = make([['snap:2027-02-10:b', 'snap', { d: '2027-02-10', by: 'b', ph: PH, t: C.toTime(P.moment({ id: 't' }, '2027-02-10') + 45) }]]), r = P.rolls(T); assert.equal(r.length, 1); assert.deepEqual(r[0].cells.map(c => [c.m, !!c.ph, c.late]), [['a', false, 0], ['b', true, 45], ['c', false, 0]]); });
+
+/* 頒獎、報紙、往年今天 */
+test('頒獎：照紀錄算；一樣多就一起得獎；大家都一樣就不頒；沒得獎的人也有一個獎', () => {
+  const T = make([['dy1', 'diary', { d: '2027-02-10', by: 'b', txt: '好冷', ph: [PH] }]], [row('蟹', 9000), row('水', 100), row('票', 500, { payer_id: 'b', cat: '門票' })]), l = P.awards(T), g = k => l.find(x => x.k === k); assert.deepEqual(g('pay').who, ['a']); assert.match(g('pay').why, /2 筆/); assert.match(g('big').why, /蟹/); assert.deepEqual(g('photo').who, ['b']); assert.equal(g('eat'), undefined, '大家平分，吃的一樣多，不頒'); assert.deepEqual(g('mate').who, ['c']);
+  for (const m of T.members) assert.ok(l.some(x => x.who.includes(m.id)), m.n); assert.deepEqual(P.awards(make()).map(x => x.k), ['mate']);
+});
+test('報紙：有發生事情的那天才出刊；頭條從當天的紀錄來；同一天每次排出來都一樣', () => {
+  const T = make([['dy1', 'diary', { d: '2027-02-10', by: 'b', txt: '看到流冰了！好感動。\n晚上吃蟹', ph: [PH] }], ['day:2027-02-10', 'day', { area: '網走', title: '看流冰' }], ['stamp:x_1', 'stamp', { n: '流冰館', d: '2027-02-10', by: 'a', ic: 'star' }]], [row('帝王蟹', 9000)]);
+  assert.deepEqual(P.issues(T, '2027-02-12'), ['2027-02-10']); assert.deepEqual(P.issues(T, '2027-02-09'), []); const p = P.paper(T, '2027-02-10', { hi: -2, lo: -11, s: 12 }); assert.equal(p.no, 1); assert.ok(p.head.length > 4); assert.deepEqual(P.paper(T, '2027-02-10', { hi: -2, lo: -11, s: 12 }), p);
+  const all = JSON.stringify(p); for (const x of ['看到流冰了！', '帝王蟹', '流冰館', '−11', 'NT$1,800']) assert.ok(all.includes(x), x); assert.equal(p.pic, PH);
+});
+test('報紙：日記只有一句時，內文不重複標題', () => { const p = PL2(make([['dy1', 'diary', { d: '2027-02-10', by: 'a', txt: '好冷。' }]])); assert.match(p.head, /好冷/); assert.doesNotMatch(p.lead, /好冷/); });
+test('報紙：旅伴寫的文字不會變成程式', () => { const T = make([['dy1', 'diary', { d: '2027-02-10', by: 'a', txt: '<img src=x onerror=1>' }]], [row('<b>壞</b>', 900)]), h = P.paperHtml(P.paper(T, '2027-02-10'), T); assert.doesNotMatch(h, /<img src=x|<b>壞/); assert.match(h, /&lt;img/); });
+test('往年今天：滿一年以後，同月同日才出現；旅途中和隔天都沒有', () => { const T = make([['day:2027-02-11', 'day', { title: '看鶴' }]], [row('湯', 500, { date: '2027-02-11' })]); assert.equal(P.yearsAgo(T, '2027-02-11'), null); assert.equal(P.yearsAgo(T, '2027-03-11'), null); const x = P.yearsAgo(T, '2029-02-11'); assert.equal(x.y, 2); assert.equal(x.day.title, '看鶴'); assert.equal(x.twd, 100); assert.equal(P.yearsAgo(T, '2028-02-13'), null); });
+test('往年今天：閏年的 2/29，平年在 2/28 看得到', () => { const T = make([], [], 'a', { start_date: '2028-02-28', end_date: '2028-02-29' }); assert.equal(P.yearsAgo(T, '2032-02-29').date, '2028-02-29'); assert.equal(P.yearsAgo(T, '2029-02-28').date, '2028-02-28'); });
+
+/* 體感翻譯、封面 */
+test('體感翻譯：從極冷到極熱都有一句，越冷說得越嚴重；沒有資料就不說', () => { const l = [-30, -20, -14, -6, 0, 6, 12, 18, 24, 30, 35, 40].map(P.feels); assert.equal(new Set(l).size, 12); assert.ok(l.every(Boolean)); assert.match(P.feels(-18), /冷凍庫/); assert.equal(P.feels(null), ''); assert.equal(P.feels(undefined), ''); });
+test('封面跟著現場：人在流冰旁邊就是海冰，在鶴的地方有鶴飛過，在溫泉有熱氣；其他地方照原本', () => {
+  const T = make([['i1', 'item', { d: '2027-02-10', o: 1, t: '09:00', txt: '搭船看流冰' }], ['i2', 'item', { d: '2027-02-10', o: 2, t: '15:00', txt: '鶴見台賞鳥' }], ['i3', 'item', { d: '2027-02-10', o: 3, t: '18:00', txt: '商店街' }]]); assert.equal(S.decoOf(T, '2027-02-10', 500), 'ice', '還沒到，先看下一站'); assert.equal(S.decoOf(T, '2027-02-10', 600), 'ice'); assert.equal(S.decoOf(T, '2027-02-10', 910), 'crane'); assert.equal(S.decoOf(T, '2027-02-10', 1090), ''); assert.equal(S.decoOf(T, '2027-02-10', 1090, 'spa'), 'spa', '定位抓到的地方優先');
+  const b = { ...S.sceneOf({ when: new Date('2027-02-10T03:00Z'), lat: 44, lon: 144, lo: -5 }), ride: 'car' }, d = o => S.draw({ ...b, ...o }, []); for (const k of ['ice', 'crane', 'spa']) assert.match(d({ deco: k }), new RegExp(`data-deco="${k}"`)); assert.doesNotMatch(d({}), /data-deco="\w|undefined|NaN/); assert.notEqual(d({ deco: 'ice' }), d({ deco: 'spa' }));
+});
+test('封面的積雪：現場實測的積雪越深，車頂和路邊堆得越高；沒有雪就沒有', () => { assert.deepEqual([null, 0, .4, 5, 45, 120].map(S.pileOf), [0, 0, 0, 1, 2, 3]); const b = { ...S.sceneOf({ when: new Date('2027-02-10T03:00Z'), lat: 44, lon: 144, lo: -5 }) }; for (const ride of ['car', 'bus', 'train', 'ship', 'plane', 'walk']) assert.doesNotMatch(S.draw({ ...b, ride, pile: 3 }, []), /undefined|NaN/, ride); assert.match(S.draw({ ...b, ride: 'car', pile: 1 }, []), /class="pile"/); assert.doesNotMatch(S.draw({ ...b, ride: 'car', pile: 0 }, []), /class="pile"/); });
+test('定位：離行程上的地點三公里內才算在那裡', () => { const T = make([['spot:x', 'spot', { name: '硫磺山溫泉', ll: '43.6100,144.4400' }], ['i1', 'item', { d: '2027-02-10', o: 1, txt: '看火山', spot: 'x' }]]); assert.equal(S.nearKind(T, [43.615, 144.445]), 'spa'); assert.equal(S.nearKind(T, [43.9, 144.44]), ''); });
+
+/* 首頁提醒、存檔 */
+test('首頁提醒：只在該做的時候出現，做完就沒有；封存的旅程不吵', () => {
+  const k = (T, d, m = 480, seen = {}) => P.nudges(T, 'a', d, m, seen).map(x => x.k); assert.deepEqual(k(make(), '2027-01-01'), []); assert.deepEqual(k(make(), '2027-02-01'), ['cap']); assert.deepEqual(k(make([['cap:1', 'cap', { by: 'a', txt: 'x' }]]), '2027-02-01'), []); assert.deepEqual(k(make([bet()]), '2027-01-01'), ['bet']); assert.deepEqual(k(make([bet(), pick('a', '看得到')]), '2027-01-01'), []);
+  assert.deepEqual(k(make(), '2027-02-10'), ['quest']); assert.ok(k(make(), '2027-02-10', P.moment({ id: 't' }, '2027-02-10') + 1).includes('snap')); const e = make([['cap:1', 'cap', { by: 'b', txt: 'x' }]], [row('蟹', 100)]); assert.ok(k(e, '2027-02-12').includes('open')); assert.ok(k(e, '2027-02-12').includes('award')); assert.ok(!k(e, '2027-02-12', 480, { open: 1, award: 1 }).includes('open')); assert.deepEqual(k(e, '2027-03-12'), []); assert.deepEqual(P.nudges(make([bet()], [], 'a', { archived: true }), 'a', '2027-02-10', 700, {}), []);
+});
+test('存檔來回一致；複製旅程不帶走；照片會進備份；還原到新旅程時，人和題目都還對得上', () => {
+  const d = [['cap:1', 'cap', { by: 'a', to: 'b', txt: '信' }], bet({ ans: '看得到' }), pick('a', '看得到'), ['quest:2027-02-10:a', 'quest', { d: '2027-02-10', by: 'a', t: '任務', ok: true }], ['snap:2027-02-10:a', 'snap', { d: '2027-02-10', by: 'a', ph: PH, t: '12:00' }]], T = make(d); assert.deepEqual(C.diff(T, structuredClone(T)), []);
+  const kinds = [...C.flat(T)].filter(([k]) => k.startsWith('doc|')).map(([, r]) => r.kind).sort(); assert.deepEqual(kinds, ['bet', 'cap', 'pick', 'quest', 'snap']); assert.deepEqual(C.copyDocs(T, '2028-01-01', '2028-01-03'), []); assert.ok(C.tripPhotos(T).includes(PH));
+  let n = 0; const o = BK.open(JSON.parse(JSON.stringify(BK.make(T))), { me: 'a', user: 'u', uid: p => p + 'N' + n++ }), N = C.build({ trip: { ...o.trip, id: 'n' }, me: o.me.id, mem: Object.fromEntries([o.me, ...o.others].map(m => [m.id, m])), exp: {}, doc: Object.fromEntries(o.docs.map(x => [x.id, x])) }); assert.deepEqual(P.score(N), [{ id: o.me.id, ok: 1, all: 1 }]); assert.equal(P.snapState(N, o.me.id, '2027-02-10', 1300).k, 'done');
+});
