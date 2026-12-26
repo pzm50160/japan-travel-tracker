@@ -18,13 +18,18 @@ export const bets = (T, me, today) => T.bet.map(b => {
 export function score(T) {
   const d = bets(T, '', '').filter(b => b.done); return T.members.map(m => ({ id: m.id, ok: d.filter(b => b.right.includes(m.id)).length, all: d.filter(b => b.opts.some(o => b.who[o].includes(m.id))).length })).filter(x => x.all).sort((a, b) => b.ok - a.ok || a.all - b.all);
 }
-// 出題靈感：從行程裡有的東西想題目
+// 出題靈感：先從行程裡有的東西想題目，再從題庫（data.js 的 BETS）挑這趟用得到的
 const SEEK = { ice: ['看得到流冰嗎', ['看得到', '看不到']], crane: ['看得到丹頂鶴嗎', ['看得到', '看不到']], fox: ['看得到狐狸嗎', ['看得到', '看不到']], view: ['看得到風景嗎', ['看得很清楚', '霧茫茫']] };
-export function ideas(T) {
-  const out = [], put = (q, opts, d = '') => { if (!T.bet.some(b => b.q === q) && !out.some(x => x.q === q)) out.push({ q, opts, d }); }, seen = new Set(), who = T.members.map(m => m.n);
+export function ideas(T, list = [], { today = '', cold, car } = {}) {
+  const out = [], put = (q, opts, d = '', g = '這趟行程') => { if (opts.length > 1 && opts.length < 9 && !T.bet.some(b => b.q === q) && !out.some(x => x.q === q)) out.push({ q, opts, d, g }); }, seen = new Set(), who = T.members.map(m => m.n);
   T.days.forEach(day => day.items.forEach(i => { const s = T.spots[i.spot]?.name || '', a = placeOf(s), k = SEEK[a] && a !== 'view' ? a : placeOf(i.txt); if (!SEEK[k] || seen.has(k)) return; seen.add(k); put(`${md(day.date)} ${SEEK[k][0]}？`, SEEK[k][1], day.date); }));
-  if (who.length > 1) { put('誰會第一個喊累？', who); put('誰會買最多伴手禮？', who); put('誰會最常睡過頭？', who); }
-  if (T.budget) put('最後會超出預算嗎？', ['會', '剛剛好', '還有剩'], T.end); return out;
+  if (T.budget) put('最後會超出預算嗎？', ['會', '剛剛好', '還有剩'], T.end);
+  const next = today < T.start ? T.start : addDay(today, 1), all = T.days.flatMap(d => hereOf(T, d.date)), soon = hereOf(T, next), ok = { cold, car, budget: T.budget };
+  for (const [g, l] of list) for (const [q, o, k] of l) {
+    const day = g === '明天'; if (day && next > T.end || k && !ok[k] && !(day ? soon : all).includes(k) || (o === 'who' || o === 'any') && who.length < 2) continue;
+    put(day ? `${md(next)} ${q}` : q, o === 'who' ? who : o === 'any' ? [...who, '沒有人'] : o || ['會', '不會'], day ? next : '', g);
+  }
+  return out;
 }
 
 /* ── 今日運勢：用旅程、日期和人算出來；搖過才存進旅程，旅伴和回憶錄才看得到 ── */
@@ -80,6 +85,16 @@ export function paper(T, d, w) {
 export const PAPER_CSS = `.news{background:#F6EFDD;color:#2E2A26;padding:18px 16px;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;line-height:1.75;break-inside:avoid}.news *{color:inherit}.news .mast{text-align:center;border-bottom:4px double #2E2A26;padding-bottom:8px}.news .mast b{display:block;font-size:30px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}.news .mast span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:14px;border-top:1px solid #2E2A26;margin-top:6px;padding-top:5px}.news h3{font-size:27px;font-weight:700;line-height:1.35;margin:14px 0 4px;overflow-wrap:anywhere}.news .by{font-size:14px;margin-bottom:8px}.news img{display:block;width:100%;max-height:420px;object-fit:cover;filter:grayscale(1) contrast(1.08) sepia(.18);border:1px solid #2E2A26;margin:8px 0}.news p{white-space:pre-wrap;overflow-wrap:anywhere;text-align:justify}.news .cols{margin-top:14px;border-top:2px solid #2E2A26}.news .cols section{margin:0;padding:10px 0;border-bottom:1px solid #A79C86}.news h4{font-size:19px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}.news .foot2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;font-size:14px}.news .foot2 div{border:1px solid #2E2A26;padding:8px}.news .foot2 b{display:block;font-weight:700}`;
 export const paperHtml = (p, T, img = u => u) => `<article class="news"><div class="mast"><b>${esc(T.name)}日報</b><span><i style="font-style:normal">第 ${p.no} 號</i><i style="font-style:normal">${p.d.replaceAll('-', '/')}（${wd(p.d)}）</i><i style="font-style:normal">${esc(p.area || '旅途中')}</i></span></div><h3>${esc(p.head)}</h3><p class="by">${esc(p.by)}</p>${p.pic ? `<img src="${esc(img(p.pic))}" alt="今天的照片">` : ''}<p>${esc(p.lead)}</p>${p.items.length ? `<div class="cols">${p.items.map(x => `<section><h4>${esc(x.h)}</h4><p>${esc(x.t)}</p></section>`).join('')}</div>` : ''}<div class="foot2"><div><b>${p.wx ? '天氣' : '今日行程'}</b>${esc(p.wx || p.title || '自由活動')}${p.money ? `<br>${esc(p.money)}` : ''}</div><div><b>分類廣告</b>${esc(p.ad)}</div></div></article>`;
 export const bookHtml = (T, l, img) => `<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>${esc(T.name)}日報</title><style>*{box-sizing:border-box;margin:0}body{background:#fff;max-width:760px;margin:0 auto;padding:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}${PAPER_CSS}.news{margin-bottom:18px}.news+.news{break-before:page}</style></head><body>${l.map(p => paperHtml(p, T, img)).join('')}</body></html>`;
+
+/* ── 旅伴泡泡：一天內旅伴剛做了什麼，封面上他的頭像會冒出來 ── */
+// at：每筆最後更新的時間。編號裡有建立時間的用建立時間，別人後來改過才不會又冒一次。祕密任務和信不放，免得洩漏
+export function buzz(T, me, { at, now, today, seen = {} }) {
+  const out = [], put = (x, by, go, t, ms) => { ms ??= +/_(\d{13})_/.exec(x.id)?.[1] || at[x.id]; if (by !== me && isM(T, by) && now - ms < 864e5 && !seen[x.id]) out.push({ id: x.id, by, t, go, ms }); };
+  T.luck.forEach(l => l.d === today && put(l, l.by, 'today', `搖到${l.rank}！`)); T.stamp.forEach(s => !s.id.startsWith('stamp:x_q:') && put(s, s.by, 'stamp', `在「${s.n}」蓋了章`)); T.snap.forEach(s => put(s, s.by, 'snap', '拍了同一刻'));
+  T.exps.forEach(e => put(e, e.created || e.by, 'money', `記了「${e.name}」`, Date.parse(e.at) || undefined)); T.diary.forEach(x => put(x, x.by, 'memoir', '寫了日記')); T.bet.forEach(b => put(b, b.by, 'bet', `打賭「${b.q}」`));
+  T.wish.forEach(w => put(w, w.by, 'wish', `想去「${w.t}」`)); T.vote.forEach(v => { const w = T.wish.find(w => w.id === v.w); if (w) put(v, v.by, 'wish', `投票了「${w.t}」`); });
+  return out.sort((a, b) => b.ms - a.ms);
+}
 
 /* ── 每天的紀錄（回憶錄用）：把那天留下的每一種事照時間排好。只放已經公布的，因為回憶錄會傳給別人看 ── */
 export function daybook(T, me, today, min) {

@@ -59,3 +59,12 @@ export function tiles(ps, { wide = 4, tall = 6, detail = 14, around = 1, cap = 6
   for (const p of ps) { const [px, py] = proj(p, detail).map(v => Math.floor(v / 256)); for (let dx = -around; dx <= around; dx++) for (let dy = -around; dy <= around; dy++) add(detail, px + dx, py + dy); }
   const out = [...seen.values()]; return out.length > cap ? out.slice(0, cap) : out;
 }
+
+/* ── 封面跟著人走 ── */
+// 人在哪個景點、離下一站多遠；離整趟行程都很遠（例如還在台灣）就不說
+export function around(T, p, next) {
+  const [n, d] = Object.values(T.spots).reduce((b, s) => { const q = ll(s), d = q && dist(p, q); return q && d < b[1] ? [s.name, d] : b; }, ['', Infinity]); if (d > 150) return null;
+  const q = next?.spot && ll(T.spots[next.spot]), k = q && dist(p, q), nm = n.replace(/\s*[（(].*$/, '') || n, s = !q ? '' : k <= .5 ? '下一站就在這裡' : '離下一站直線 ' + km(k);
+  return d <= 1 ? { t: '在' + nm, s } : d <= 15 ? { t: `在${nm}附近`, s } : s ? { t: '在路上', s } : null;
+}
+export const closest = (l, p, max) => l.reduce(([b, m], x) => { const d = dist(p, [x.lat, x.lon]); return d <= m ? [x, d] : [b, m]; }, [null, max])[0];

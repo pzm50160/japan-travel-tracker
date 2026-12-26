@@ -76,7 +76,7 @@ export async function start(port, opt) {
       if (p.startsWith('/ext/')) { const k = p.split('/')[2], v = st.ext[k]; st.log.push('EXT ' + k + url.search); return v ? send(200, typeof v === 'function' ? await v(url.searchParams, p) : v) : send(500, {}); }   // 匯率、天氣、地點這些外部服務也用假的
       const f = p === '/' || p === '/v2/' ? 'index.html' : p.replace(/^\/v2\//, ''), full = path.join(V2, f);
       if (!full.startsWith(V2) || !fs.existsSync(full)) return send(404, 'not found');
-      const txt = st.override[f] ?? (f === 'config.js' ? `export const URL_ = location.origin; export const KEY = 'test'; const X = location.origin + '/ext/'; export const EXT = { fx: X + 'fx/', geo: X + 'geo', wx: X + 'wx', past: X + 'past', jma: X + 'jma/', jmaw: X + 'jmaw/', muni: X + 'muni', tile: X + 'tile/{z}/{x}/{y}.png', yt: X + 'yt/', cam: X + 'cam/', gap: 5 };` : fs.readFileSync(full));
+      const txt = st.override[f] ?? (f === 'config.js' ? `export const URL_ = location.origin; export const KEY = 'test'; const X = location.origin + '/ext/'; export const EXT = { fx: X + 'fx/', geo: X + 'geo', wx: X + 'wx', past: X + 'past', jma: X + 'jma/', jmaw: X + 'jmaw/', muni: X + 'muni', tile: X + 'tile/{z}/{x}/{y}.png', yt: X + 'yt/', cam: X + 'cam/', yta: X + 'yta/', ytk: '${st.ytk || ''}', gap: 5 };` : fs.readFileSync(full));
       return send(200, txt, { 'content-type': MIME[f.split('.').pop()] + ';charset=utf-8', 'cache-control': 'no-cache' });
     } catch (e) { console.error(p, e); send(500, { message: e.message }); }
   });

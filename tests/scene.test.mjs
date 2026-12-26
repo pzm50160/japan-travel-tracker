@@ -46,3 +46,7 @@ test('畫出來真的有那個景物，說明文字也講得出來；同一種�
   for (const p of S.PLACES) assert.match(S.draw({ ...b, ride: 'car', places: [p] }, []), new RegExp(`data-place="${p}"`), p);
 });
 test('影片每一天的畫面也有當天的景物', async () => { const F = await import('../v2/film.js'); const T = { ...trip([{ id: '1', t: '11:00', txt: '看瀑布', spot: 'f', tr: ['自駕'] }]), id: 't', name: '甲', members: [], stamp: [], diary: [], exps: [] }; const d = F.script(T, { kind: 'soon', today: '2027-01-01', pics: [] }).find(s => s.type === 'day'); assert.deepEqual(d.places, ['fall']); });
+test('泡泡的尖角對得到人：每種交通工具，座位的位置和畫出來的頭一樣', () => {
+  for (const ride of ['car', 'bus', 'train', 'ship', 'plane', 'walk']) for (const n of [1, 3, 4]) { const svg = S.draw({ ...S.sceneOf({ when: at('2027-02-11T03:00Z'), ...AB }), ride }, Array.from({ length: n }, () => ({ t: '人' }))), cx = [...svg.matchAll(/class="nod"[^>]*><circle cx="([\d.]+)" cy="([\d.]+)"/g)].map(m => [+m[1], +m[2]]); assert.equal(cx.length, n, ride); cx.forEach((c, i) => { const s = S.seat(ride, i, n); assert.ok(Math.abs(s.x - c[0]) < 1 && s.y < c[1] && s.y > c[1] - 34, `${ride} ${i} ${JSON.stringify(s)} ${c}`); }); }
+  assert.deepEqual(S.seat('car', 9, 10), S.seat('car', 3, 10));   // 坐不下的人，指最後一個位子
+});

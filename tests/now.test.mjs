@@ -21,3 +21,15 @@ test('提醒：能見度、陣風、雪量、體感各有標準，寫出最嚴�
   assert.match(X.wxWarn({}, H({ 2: { gust: 15.4 }, 7: { gust: 25.3 } }))[0], /07:00.*25/); assert.match(X.wxWarn({}, H({ 0: { s: 3 }, 1: { s: 2.4 } }))[0], /5 公分/); assert.equal(X.wxWarn({}, H({ 0: { s: 3 } })).length, 0); assert.match(X.wxWarn({ feel: -15.2 }, H())[0], /−15/); assert.deepEqual(X.wxWarn({}, []), []);
 });
 test('現場畫面照地區分；沒填地區的放最後，不會消失', () => { const T = { days: [{ area: '網走' }, { area: '知床' }, { area: '網走' }, { area: '' }], cam: [{ id: 'a', n: '甲' }, { id: 'b', n: '乙', area: '知床' }, { id: 'c', n: '丙', area: '舊地區' }] }; assert.deepEqual(X.areasOf(T), ['網走', '知床', '舊地區', '']); assert.deepEqual(X.areasOf({ days: [{ area: '網走' }], cam: [] }), ['網走']); });
+
+/* ── 直播停了，自動找新的 ── */
+const li = (v, live, ti, ch = CH) => ({ id: v, snippet: { liveBroadcastContent: live, title: ti, channelId: ch } }), sr = (v, ti, ch = CH) => ({ id: { videoId: v }, snippet: { title: ti, channelId: ch, channelTitle: '某台' } });
+test('直播狀態：分得出還在播、停了；被刪掉的影片查不到', () => { const i = X.liveInfo({ items: [li('a', 'live', 'A'), li('b', 'none', 'B')] }); assert.deepEqual(i.a, { live: true, ch: CH, ti: 'A' }); assert.equal(i.b.live, false); assert.equal(i.c, undefined); assert.deepEqual(X.liveInfo({}), {}); });
+test('同一個頻道換了新網址：名稱一樣的才自動換；標題裡的日期、符號、全形半形不同也算', () => {
+  const l = X.liveHits({ items: [sr('new', '北海道網走市南四条東ライブカメラ'), sr('x', '北海道釧路市大川町釧路川河口ライブカメラ')] }); assert.equal(X.sameLive(l, '北海道網走市南四条東ライブカメラ').v, 'new');
+  assert.equal(X.sameLive(X.liveHits({ items: [sr('n', '【LIVE】札幌&amp;小樽　ライブカメラ 2027/02/12')] }), 'live 札幌＆小樽ライブカメラ 2027/02/11').v, 'n');
+});
+test('同一個頻道有好幾個地方：機場停了不能換成車站的；都不像就不換', () => {
+  const st = 'ライブカメラ ＪＲ札幌駅 (ＳＴＶ札幌テレビ放送)  Live Camera Sapporo Station , Hokkaido', ap = 'ライブカメラ 新千歳空港ターミナル(ＳＴＶ札幌テレビ放送)/ Live Camera New Chitose Airport Terminal'; assert.equal(X.sameLive(X.liveHits({ items: [sr('s', st)] }), ap), null); assert.equal(X.sameLive(X.liveHits({ items: [sr('s', st), sr('a', ap)] }), ap).v, 'a');
+  const a = '道の駅はなやか 駐車場側 | Hanayaka Roadside Station, Parking Lot Side', b = '道の駅はなやか 海側 | Hanayaka Roadside Station, Sea Side'; assert.equal(X.sameLive(X.liveHits({ items: [sr('b', b)] }), a), null); assert.equal(X.sameLive([], a), null); assert.equal(X.sameLive(X.liveHits({ items: [sr('b', b)] }), ''), null);
+});

@@ -31,3 +31,14 @@ test('地區的代表景點：只有一兩個景點時用第一個；住宿不�
   const t = T([['spot:h', 'spot', { name: '飯店', ll: '44.01,144.26' }], ['spot:a', 'spot', { name: '監獄', ll: '43.99,144.23' }], ['hotel:1', 'hotel', { from: '2027-02-11', n: 1, spot: 'h' }], ['day:2027-02-11', 'day', { area: '網走' }], ['i:1', 'item', { d: '2027-02-11', o: 1, txt: '寄行李', spot: 'h' }], ['i:2', 'item', { d: '2027-02-11', o: 2, txt: '看監獄', spot: 'a' }]]); assert.equal(G.heart(t, '網走').k, 'a');
 });
 test('地區的代表景點：同一個地方去很多次，只算一個，不會因此變成代表', () => { const t = far('知床', ['租車店', '44.020,144.254'], ['瀑布', '44.038,144.935'], ['岬', '44.095,145.010'], ['中心', '44.092,145.023']); for (let i = 0; i < 9; i++) t.days[0].items.push({ id: 'x' + i, txt: '回來', spot: i % 2 ? '租車店' : '瀑布', tr: [] }); assert.equal(G.heart(t, '知床').k, '岬'); });
+
+/* ── 封面跟著人走 ── */
+const HOKU = { spots: { a: { name: '屈斜路湖 砂湯（冬季）', ll: '43.6200,144.3700' }, b: { name: '硫磺山', ll: '43.6106,144.4400' }, c: { name: '網走流冰碼頭', ll: '44.0200,144.2800' }, x: { name: '沒有位置的店' } } };
+test('現在在哪：景點一公里內算「在」，十五公里內算「附近」，再遠就是在路上', () => {
+  assert.equal(G.around(HOKU, [43.6201, 144.3702]).t, '在屈斜路湖 砂湯'); assert.equal(G.around(HOKU, [43.60, 144.50]).t, '在硫磺山附近'); assert.equal(G.around(HOKU, [43.82, 144.30], { spot: 'c' }).t, '在路上');
+});
+test('離下一站多遠：寫直線距離；到了就說到了；下一站沒有位置就不寫', () => {
+  assert.equal(G.around(HOKU, [43.6106, 144.4400], { spot: 'a' }).s, '離下一站直線 5.7 公里'); assert.equal(G.around(HOKU, [43.6107, 144.4401], { spot: 'b' }).s, '下一站就在這裡'); assert.equal(G.around(HOKU, [43.6106, 144.4400], { spot: 'x' }).s, ''); assert.equal(G.around(HOKU, [43.6106, 144.4400], null).s, '');
+});
+test('人還在台灣，或離行程很遠：不顯示，封面照行程', () => { assert.equal(G.around(HOKU, [25.03, 121.56], { spot: 'a' }), null); assert.equal(G.around({ spots: {} }, [43.6, 144.4]), null); });
+test('天氣用離人最近的那個地區；太遠就不用', () => { const l = [{ n: '網走', lat: 44.02, lon: 144.27 }, { n: '川湯', lat: 43.63, lon: 144.44 }]; assert.equal(G.closest(l, [43.62, 144.37], 40).n, '川湯'); assert.equal(G.closest(l, [25, 121], 40), null); assert.equal(G.closest([], [43, 144], 40), null); });

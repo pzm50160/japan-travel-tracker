@@ -102,6 +102,13 @@ export function camOf(text) {
   const v = h === 'youtu.be' ? p[1] : u.searchParams.get('v') || (['live', 'embed', 'shorts'].includes(p[1]) ? p[2] : ''); if (/^[\w-]{11}$/.test(v || '')) return { v };
   return p[1] === 'channel' && /^UC[\w-]{22}$/.test(p[2] || '') ? { c: p[2] } : null;
 }
+// YouTube 官方查詢服務的回覆 → 每支影片還在播嗎、哪個頻道、叫什麼；找到的直播清單
+export const liveInfo = j => Object.fromEntries((j?.items || []).map(x => [x.id, { live: x.snippet.liveBroadcastContent === 'live', ch: x.snippet.channelId, ti: x.snippet.title }]));
+const unesc = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[k]);
+export const liveHits = j => (j?.items || []).filter(x => x.id?.videoId).map(x => ({ v: x.id.videoId, ch: x.snippet.channelId, ti: unesc(x.snippet.title), by: unesc(x.snippet.channelTitle || '') }));
+// 同一個頻道常有好幾個地方的直播，所以名稱要一樣才自動換；日期時間、符號、全形半形不算。名稱改了就讓人自己挑
+const liveName = s => (s || '').normalize('NFKC').toLowerCase().replace(/\d{2,4}[/.年-]\d{1,2}[/.月-]\d{1,2}日?|\d{1,2}:\d{2}/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+export const sameLive = (l, ti) => { const n = liveName(ti); return n && l.find(x => liveName(x.ti) === n) || null; };
 const WIND = ['北', '北北東', '東北', '東北東', '東', '東南東', '東南', '南南東', '南', '南南西', '西南', '西南西', '西', '西北西', '西北', '北北西'];
 export const windDir = d => d == null ? '' : WIND[Math.round(d / 22.5) % 16];
 export const obsSites = t => Object.entries(t).filter(([, v]) => v.elems?.[0] === '1').map(([id, v]) => [id, v.lat[0] + v.lat[1] / 60, v.lon[0] + v.lon[1] / 60, v.kjName]);   // 第一碼是 1 才有量氣溫
