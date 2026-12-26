@@ -1,6 +1,6 @@
 // 離線快取：程式檔案全部存在手機裡，打開時直接用；背景檢查到新版才整批換掉。
 // 新增程式檔案時，要加進這個清單。
-const FILES = ['./', 'app.css', 'app.js', 'api.js', 'backup.js', 'config.js', 'core.js', 'data.js', 'say.js', 'geo.js', 'map.js', 'stamp.js', 'scene.js', 'place.js', 'play.js', 'cards.js', 'film.js', 'leaflet.js', 'leaflet.css', 'sync.js', 'tools.js', 'warn.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg', 'art/live.svg'];
+const FILES = ['./', 'app.css', 'app.js', 'api.js', 'backup.js', 'config.js', 'core.js', 'data.js', 'say.js', 'geo.js', 'map.js', 'stamp.js', 'scene.js', 'place.js', 'play.js', 'push.js', 'badge.png', 'cards.js', 'film.js', 'leaflet.js', 'leaflet.css', 'sync.js', 'tools.js', 'warn.js', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'art/hokkaido.svg', 'art/live.svg'];
 const APP = 'trip-v2-app', FONT = 'trip-v2-font', PHOTO = 'trip-v2-photo', TILE = 'trip-v2-tile', MAX = 300;   // TILE：看過的地圖留在手機裡，沒網路也看得到
 const fresh = () => Promise.all(FILES.map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status); return [f, r]; }));
 const save = async a => { const c = await caches.open(APP); for (const [f, r] of a) await c.put(f, r); };
@@ -17,6 +17,12 @@ async function check() {
   if (diff) { await save(a); for (const w of await self.clients.matchAll()) w.postMessage('new'); }
 }
 self.addEventListener('message', e => { if (e.data === 'check') e.waitUntil(check().catch(() => {})); });
+// 手機通知：內容由雲端的 push 程式送來。每一則都一定要顯示，不然 iPhone 會取消這支手機的通知
+self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch { /* 內容看不懂就顯示一般文字 */ } e.waitUntil(self.registration.showNotification(d.title || '旅遊記帳', { body: d.body || '打開看看', icon: 'icon-192.png', badge: 'badge.png', tag: [d.hash, d.trip].join(':'), renotify: true, data: d })); });
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const d = e.notification.data || {};
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const w = l.find(x => new URL(x.url).pathname.startsWith(new URL('./', location).pathname)); if (!w) return self.clients.openWindow('./' + (d.trip ? '?trip=' + encodeURIComponent(d.trip) : '') + '#' + (d.hash || '')); w.postMessage({ go: d }); return w.focus().catch(() => {}); }));
+});
 async function keep(name, req, max) {
   const c = await caches.open(name), hit = await c.match(req.url); if (hit) return hit;
   const r = await fetch(req.url, { mode: 'cors', credentials: 'omit' });

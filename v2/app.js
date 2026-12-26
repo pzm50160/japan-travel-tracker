@@ -9,6 +9,7 @@ import * as CD from './cards.js';
 import { art as sightArt } from './place.js';
 import * as FM from './film.js';
 import * as PL from './play.js';
+import * as PU from './push.js';
 import * as BK from './backup.js'; import { openMap, DAYC, rideOf, preload } from './map.js';
 import { CATS, PAYS, EMOJIS, TRANSPORT, PHRASES, SPEAK, CONTACTS, PACK_BASE, PACK_COLD, PACK_COOL, PACK_WARM, PACK_HOT, PACK_WATER, COUNTRY, LIVE, MISSIONS } from './data.js';
 import { sb, savedUser, makeStore, makeApi, photoUrl, flags, zh } from './api.js';
@@ -201,7 +202,7 @@ const V = {
     const L = { 準備: [['todo', '待辦清單', '全員同步・' + (a.length ? `完成 ${a.filter(i => i.done).length} / ${a.length}` : '還沒有項目')], ['pack', '行李清單', `只有自己看得到・準備好 ${p.filter(i => st[i.name] === 'check').length} / ${p.filter(i => st[i.name] !== 'skip').length}`], ['wish', '想去清單', t.wish.length ? (n => n ? `<b class="todo">${n} 個等你投票</b>・共 ${t.wish.length} 個地方` : `一起投票決定・${t.wish.length} 個地方`)(waitVote().length) : '想去的地方先丟進來，一起投票決定'], ['ticket', '票券夾', '機票、門票截圖，只存在這支手機'], ['save', '離線存起來', '把地圖和照片先存進手機，沒網路也看得到']],
       旅途中: [['now', '當地現況', '即時畫面、逐時天氣、開車提醒'], ['map', '旅程地圖', '每一站標在地圖上，還能播放整趟路線'], ['find', '搜尋', '行程、地點、帳目、待辦一次找'], ['phrases', '會話卡', '點一下放大給對方看'], ['sos', '緊急聯絡', '報警、救護、道路救援'], ['local', '當地資料', '必吃、活動、伴手禮、規定'], ...(t.cur === 'TWD' ? [] : [['conv', '匯率換算', `1 ${CUR[t.cur]?.[0] || t.cur} ＝ ${t.rate} 台幣`]])],
       一起玩: [['cap', '給未來的信', (l => l.length ? `${l.length} 封・${today() >= t.end ? '可以拆了' : md(t.end) + ' 才能拆'}` : '現在寫，旅程最後一天一起拆')(t.cap)], ['bet', '打賭', t.bet.length ? `${t.bet.length} 題・公布了 ${t.bet.filter(b => b.ans).length} 題` : '看不看得到流冰？大家先押，之後對答案'], ['quest', '祕密任務', '每人每天抽一張，晚上九點公布'], ['snap', '同一刻', '每天一個神祕時間，大家同時拍一張']],
-      紀錄: [['paper', '旅行報紙', '每天自動排成一張，還能存成一本'], ['award', '頒獎典禮', '最後一天，看誰拿到什麼獎'], ['backup', '備份整趟旅程', '行程、帳目、日記和照片存成一個檔案'], ['stamp', '集章冊', (p => p.all ? `每到一個景點蓋一個章・${p.got} / ${p.all}` : '每到一個景點蓋一個章')(ST.progress(t))], ['film', '旅行影片', '自動剪成有配樂的影片，傳給大家'], ['memoir', '回憶錄', '日記、照片、海報、存成 PDF'], ['game', '牌局計分', `${t.games.length} 場・共 ${sum(t.games, g => g.rounds.length)} 局`]], 設定: [['info', '旅程與成員', '名稱、日期、匯率、旅伴、邀請碼'], ['look', '外觀', '淺色或深色'], ['trips', '我的旅程', '切換、建立、加入旅程，登出'], ...(guest() ? [] : [['pw', '修改密碼', '換成只有自己知道的密碼']])] };
+      紀錄: [['paper', '旅行報紙', '每天自動排成一張，還能存成一本'], ['award', '頒獎典禮', '最後一天，看誰拿到什麼獎'], ['backup', '備份整趟旅程', '行程、帳目、日記和照片存成一個檔案'], ['stamp', '集章冊', (p => p.all ? `每到一個景點蓋一個章・${p.got} / ${p.all}` : '每到一個景點蓋一個章')(ST.progress(t))], ['film', '旅行影片', '自動剪成有配樂的影片，傳給大家'], ['memoir', '回憶錄', '日記、照片、海報、存成 PDF'], ['game', '牌局計分', `${t.games.length} 場・共 ${sum(t.games, g => g.rounds.length)} 局`]], 設定: [['info', '旅程與成員', '名稱、日期、匯率、旅伴、邀請碼'], ['push', '通知', '同一刻、投票、氣象警報，App 沒開也收得到'], ['look', '外觀', '淺色或深色'], ['trips', '我的旅程', '切換、建立、加入旅程，登出'], ...(guest() ? [] : [['pw', '修改密碼', '換成只有自己知道的密碼']])] };
     return `<h1 style="margin-bottom:14px">更多</h1>${Object.entries(L).map(([h, l]) => `<section><h2>${h}</h2><div class="card pad">${l.map(([k, a, b]) => `<a class="li" style="text-decoration:none;min-height:60px" href="#${k}" ${k === 'pw' ? 'data-a="pw"' : ''}>${qi(k)}<div class="g" style="font-size:18px">${a}<small>${b}</small></div><span aria-hidden="true">›</span></a>`).join('')}</div></section>`).join('')}`;
   },
   save() {
@@ -286,7 +287,7 @@ async function invited() {
     U.going = { trip: t }; render(1); sheet('join', { code, fresh: guest() && !l.length, ...picked(t) });
   } catch { if (U.going) { U.going = { net: true }; render(1); } }
 }
-const openLast = async () => { const cur = await store.get('cur') || ls('jpTripId'); if (cur) await openTrip(cur).catch(() => {}); };
+const openLast = async () => { const cur = goTrip || await store.get('cur') || ls('jpTripId'); goTrip = ''; if (cur) await openTrip(cur).catch(() => {}); };
 async function backHome() { if (!sync.id) await openLast(); U.going = false; render(1); }
 const picked = t => ({ trip: t, pick: t.members.length ? '' : 'new', name: '', emoji: EMOJIS[0] });
 
@@ -336,7 +337,7 @@ function render(top) {
     if (f === 'q' && v === 'money' && !top) $('#list').innerHTML = expList(); else if (['tq', 'fq', 'cA', 'cB'].includes(f) && !top) { /* 正在打字，不要搶焦點 */ } else { move(v); $('#app').innerHTML = html; keepMoving(); rollNums(); }
     lastHtml = html; const s = $('.days'), b = s?.querySelector('[aria-pressed=true]'); if (b) s.scrollLeft = b.offsetLeft - s.offsetLeft - 90;
   }
-  if (v === 'now') loadNow(); if (v === 'now' || v === 'today') loadWarn(); if (v === 'backup') loadBackup(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
+  if (v === 'now') loadNow(); if (v === 'now' || v === 'today') loadWarn(); if (v === 'backup') loadBackup(); if (v === 'push') loadPush(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
   if (top) scrollTo(0, 0);
 }
 
@@ -583,11 +584,11 @@ const A = {
   newTrip() { if (!navigator.onLine) return toast('建立旅程需要網路'); const s = addDay(today(), 30); sheet('newTrip', { from: '', name: '', start: s, end: addDay(s, 4), cur: 'JPY', rate: CUR.JPY[2], main: 'TWD', budget: '', me: has() ? M(me()).n : '', emoji: has() && EMOJIS.includes(M(me()).e) ? M(me()).e : EMOJIS[0] }); }, join: () => navigator.onLine ? sheet('join', { code: '' }) : toast('加入旅程需要網路'),
   authMode(b) { U.auth = b.v; render(); }, async guest() { const { error } = await sb.auth.signInAnonymously(); if (error) authMsg(authZh(error.message)); else if (!ls('invite')) setTimeout(() => sheet('join', { code: '' }), 400); },
   zoomBy: b => setZoom(U.d.z * 1.12 ** +b.n), zoomTo(b) { U.d.x = U.d.y = 0; setZoom(+b.n); }, reCrop() { const d = U.d; sheet('crop', { ...d.adj, back: [U.sheet, d] }); drawCrop(); },
-  reJoin() { ls('invite', U.inv); invited(); }, invBack() { if (U.going.trip) ls('invite', null); return backHome(); }, async haveAcct() { ls('invite', U.d.code); unwatch?.(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); },
+  reJoin() { ls('invite', U.inv); invited(); }, invBack() { if (U.going.trip) ls('invite', null); return backHome(); }, async haveAcct() { ls('invite', U.d.code); unwatch?.(); await quiet(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); },
   pw: () => navigator.onLine ? sheet('pw', { old: '', pw: '', pw2: '' }) : toast('修改密碼需要網路'),
   upgrade: () => sheet('one', { title: '改成正式帳號', html: '<label class="f"><span>信箱</span><input data-f="mail" type="email" autocomplete="email"></label>', mail: '', label: '密碼（至少 6 個字）', v: '', type: 'password', x: 'autocomplete="new-password"', btn: '設定', async fn(v) { if (!U.d.mail.trim() || v.length < 6) return fail('請填信箱，密碼至少 6 個字'); const { data, error } = await sb.auth.updateUser({ email: U.d.mail.trim(), password: v }); if (error) return fail(authZh(error.message)); if (data.user.new_email) { toast('已寄出確認信，點了信裡的連結就完成'); return true; }
     await sb.auth.refreshSession().catch(() => {}); user = data.user; render(); toast('已改成正式帳號，以後用這組信箱和密碼登入'); return true; } }),
-  logout() { const n = sync.pending(); sure('登出', n ? `還有 ${n} 項修改沒有上傳，登出會不見。請先連上網路再登出。` : guest() ? '免註冊的身分登出後就找不回來，要請旅伴再傳一次邀請連結。' : '手機裡的離線資料會清除，重新登入就會再下載。票券夾只存在這支手機，登出就不見了。', n ? '仍要登出' : '登出', async () => { unwatch?.(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); return true; }); },
+  logout() { const n = sync.pending(); sure('登出', n ? `還有 ${n} 項修改沒有上傳，登出會不見。請先連上網路再登出。` : guest() ? '免註冊的身分登出後就找不回來，要請旅伴再傳一次邀請連結。' : '手機裡的離線資料會清除，重新登入就會再下載。票券夾只存在這支手機，登出就不見了。', n ? '仍要登出' : '登出', async () => { unwatch?.(); await quiet(); await store.clear(); await sb.auth.signOut({ scope: 'local' }); return true; }); },
   net: () => sheet('net'), async retry() { close(); await sync.retry(); toast(sync.failed.length ? '仍然沒有存進去' : '都存進去了'); }, async discard() { await sync.discard(); close(); toast('已放棄'); }, async syncNow() { close(); await sync.sync(); if (tip.hidden) toast(sync.online ? '已同步' : '連不上網路'); },
   close: leave, undo() { const f = U.undo; tip.hidden = true; f?.(); }, async copy(b) { try { await navigator.clipboard.writeText(b.v); toast(b.m || '已複製 ' + b.v); } catch { toast('無法自動複製，請長按文字：' + b.v); } },
   ui(b) { if (b.k === 'main') ls('tripCurrency_' + T().id, b.v); else if (b.k === 'theme') { ls('theme', b.v); setTheme(); } else U[b.k] = b.v; if (b.k === 'by') U.sort = null; render(); },
@@ -758,11 +759,14 @@ async function nearObs(p) {
 /* 氣象警報（只有日本）：座標查市町村，再看負責的氣象台發了什麼。查不到就說查不到，不說沒有 */
 const AW = {}, awKey = p => ['warn', p.lat, p.lon].join(':'), inJP = () => COUNTRY[T().cur] === COUNTRY.JPY, hrs = c => Math.floor((Date.now() - c.at) / 36e5), known = c => c?.l && Date.now() - c.at < 12 * 3600e3;   // 超過 12 小時就不能再拿來用
 const warnDays = d => { const o = new Map(); T().days.filter(x => x.date >= d && x.date <= C.addDay(d, 2)).forEach(x => o.has(x.area || '') || o.set(x.area || '', x.date)); return [...o]; };   // 今天起三天內要去的地區
-async function warnOf(p, files) {
+async function townOf(p, files) {
   let m = await store.get('jmaarea'); if (!m || Date.now() - m.at > 30 * 864e5) { m = { at: Date.now(), m: W.areas(await (files.area ||= getJson(EXT.jmaw + 'common/const/area.json'))) }; store.put('jmaarea', m); }
   const ask = async (lat, lon) => (await getJson(EXT.muni + '?' + new URLSearchParams({ lat, lon }))).results?.muniCd, k = ['muni', p.lat, p.lon].join(':'); let u = await store.get(k);
   if (u == null) { u = await ask(p.lat, p.lon); if (!u) { const l = await obsList(), id = X.nearSite(l, [p.lat, p.lon]), s = l.find(x => x[0] === id); u = s && await ask(s[1], s[2]) || ''; } store.put(k, u); }   // 港口的座標常常落在海上，改用附近測站的
-  if (!u) return { out: true, l: null }; const codes = W.codesOf(m.m, u), f = codes.length && m.m[codes[0]][1], l = f ? W.alerts(await (files[f] ||= getJson(EXT.jmaw + `warning/data/r8/${f}.json`)), codes, Date.now()) : null; if (!l) throw new Error('查不到');
+  if (!u) return null; const codes = W.codesOf(m.m, u); return { m, codes, f: codes.length && m.m[codes[0]][1] };
+}
+async function warnOf(p, files) {
+  const w = await townOf(p, files); if (!w) return { out: true, l: null }; const { m, codes, f } = w, l = f ? W.alerts(await (files[f] ||= getJson(EXT.jmaw + `warning/data/r8/${f}.json`)), codes, Date.now()) : null; if (!l) throw new Error('查不到');
   return { out: false, codes, n: W.nameOf(m.m, codes), l: l.map(a => ({ ...a, at: a.c.length < codes.length ? a.c.map(c => m.m[c][0]).join('、') : '' })) };
 }
 async function loadWarn(force) {
@@ -937,7 +941,7 @@ Object.assign(A, {
 /* ── 活的首頁 ── */
 const ART = /\/art\/[\w-]+\.svg$/, ownCover = c => (/^https?:/.test(c || '') || LOCAL.has(c)) && !ART.test(c);   // 自己的照片（或指定要看的插畫）才照原樣顯示，其他都換成會動的風景
 // 出發前看第一天、旅途中看今天：天氣、地點、下一站怎麼去，決定風景長什麼樣子
-const QI = { cap: '<rect x="3" y="5" width="18" height="14" rx="2" fill="#FBE1DB"/><path d="M3 7l9 7 9-7"/><circle cx="12" cy="14" r="2.500" fill="#E8604C"/>', bet: '<rect x="4" y="4" width="16" height="16" rx="4" fill="#A9D2E6"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.800.400-1 .900-1 1.700M12 16.500v.1"/>', quest: '<path d="M3 11h18l-3-2-1.500-5h-9L6 9z" fill="#B9DAA5"/><circle cx="7.500" cy="16" r="3" fill="#fff"/><circle cx="16.500" cy="16" r="3" fill="#fff"/><path d="M10.500 15.500q1.500-1 3 0"/>', snap: '<path d="M4 7h3l2-3h6l2 3h3v12H4z" fill="#F6D27A"/><circle cx="12" cy="13" r="4" fill="#fff"/><path d="M12 11v2l1.500 1"/>', paper: '<path d="M4 4h13v16H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-3 1.700" fill="#F6EFDD"/><path d="M7 8h7M7 12h3M12 12h2M7 16h7"/>', award: '<path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 15v3M8 21c0-2 2-3 4-3s4 1 4 3z" fill="#F6D27A"/>', backup: '<rect x="3" y="4" width="18" height="5" rx="1.500" fill="#F6D27A"/><path d="M5 9v11h14V9" fill="#fff"/><path d="M12 11v6M9.500 14.500L12 17l2.500-2.500"/>', now: '<rect x="2.500" y="7" width="13" height="11" rx="3" fill="#A9D2E6"/><path d="M15.500 11l6-3v9l-6-3z" fill="#F6D27A"/><circle cx="6.500" cy="11" r="1.200" fill="#F2A497"/>', map: '<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" fill="#F2A497"/><circle cx="12" cy="9" r="2.5" fill="#fff"/>', stamp: '<path d="M9 13c0-3-2-4-2-6a5 5 0 0 1 10 0c0 2-2 3-2 6z" fill="#A9D2E6"/><path d="M4 13h16v4H4z" fill="#A9D2E6"/><path d="M5 21h14"/>', film: '<rect x="3" y="5" width="18" height="14" rx="3" fill="#F6D27A"/><path d="M10 9l5 3-5 3z" fill="#fff"/>', say: '<rect x="9" y="3" width="6" height="11" rx="3" fill="#B9DAA5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+const QI = { push: '<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7z" fill="#F6D27A"/><path d="M10 20a2 2 0 0 0 4 0M12 4V2.500"/>', cap: '<rect x="3" y="5" width="18" height="14" rx="2" fill="#FBE1DB"/><path d="M3 7l9 7 9-7"/><circle cx="12" cy="14" r="2.500" fill="#E8604C"/>', bet: '<rect x="4" y="4" width="16" height="16" rx="4" fill="#A9D2E6"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.800.400-1 .900-1 1.700M12 16.500v.1"/>', quest: '<path d="M3 11h18l-3-2-1.500-5h-9L6 9z" fill="#B9DAA5"/><circle cx="7.500" cy="16" r="3" fill="#fff"/><circle cx="16.500" cy="16" r="3" fill="#fff"/><path d="M10.500 15.500q1.500-1 3 0"/>', snap: '<path d="M4 7h3l2-3h6l2 3h3v12H4z" fill="#F6D27A"/><circle cx="12" cy="13" r="4" fill="#fff"/><path d="M12 11v2l1.500 1"/>', paper: '<path d="M4 4h13v16H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-3 1.700" fill="#F6EFDD"/><path d="M7 8h7M7 12h3M12 12h2M7 16h7"/>', award: '<path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 15v3M8 21c0-2 2-3 4-3s4 1 4 3z" fill="#F6D27A"/>', backup: '<rect x="3" y="4" width="18" height="5" rx="1.500" fill="#F6D27A"/><path d="M5 9v11h14V9" fill="#fff"/><path d="M12 11v6M9.500 14.500L12 17l2.500-2.500"/>', now: '<rect x="2.500" y="7" width="13" height="11" rx="3" fill="#A9D2E6"/><path d="M15.500 11l6-3v9l-6-3z" fill="#F6D27A"/><circle cx="6.500" cy="11" r="1.200" fill="#F2A497"/>', map: '<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" fill="#F2A497"/><circle cx="12" cy="9" r="2.5" fill="#fff"/>', stamp: '<path d="M9 13c0-3-2-4-2-6a5 5 0 0 1 10 0c0 2-2 3-2 6z" fill="#A9D2E6"/><path d="M4 13h16v4H4z" fill="#A9D2E6"/><path d="M5 21h14"/>', film: '<rect x="3" y="5" width="18" height="14" rx="3" fill="#F6D27A"/><path d="M10 9l5 3-5 3z" fill="#fff"/>', say: '<rect x="9" y="3" width="6" height="11" rx="3" fill="#B9DAA5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   todo: '<rect x="4" y="3" width="16" height="18" rx="3" fill="#FCEFC9"/><path d="M7.500 8.500l1.500 1.500 2.500-3M7.500 15.500l1.500 1.500 2.500-3M14 9h3M14 16h3"/>', pack: '<path d="M9 7V4h6v3"/><rect x="4" y="7" width="16" height="13" rx="3" fill="#F2A497"/><path d="M9 7v13M15 7v13"/>', wish: '<path d="M12 20C5 15 3 11 4 8c1-4 6-4 8 0 2-4 7-4 8 0 1 3-1 7-8 12z" fill="#F2A497"/>', ticket: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" fill="#F6D27A"/><path d="M14 7v10" stroke-dasharray="2 2.500"/>',
   find: '<circle cx="10.500" cy="10.500" r="6.500" fill="#A9D2E6"/><path d="M15.500 15.500L21 21"/>', phrases: '<path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 5v-5H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="#B9DAA5"/><path d="M8 8.500h8M8 12h5"/>', sos: '<path d="M5 18v-5a7 7 0 0 1 14 0v5z" fill="#F2A497"/><path d="M3 21h18v-3H3zM12 3V1.500M4 6L2.500 5M20 6l1.500-1"/>', local: '<path d="M4 11h16c0 5-3 8-8 8s-8-3-8-8z" fill="#F6D27A"/><path d="M8 21h8M9 8c-1-2 1-3 0-5M14 8c-1-2 1-3 0-5"/>', conv: '<circle cx="8.500" cy="8.500" r="5.500" fill="#F6D27A"/><circle cx="15.500" cy="15.500" r="5.500" fill="#B9DAA5"/><path d="M7 7l1.500 2L10 7M8.500 9v2.500"/>',
   memoir: '<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2z" fill="#A9D2E6"/><path d="M12 6v14"/>', game: '<rect x="4" y="5" width="10" height="15" rx="2" fill="#fff" transform="rotate(-10 9 12)"/><rect x="10" y="4" width="10" height="15" rx="2" fill="#F2A497" transform="rotate(10 15 12)"/><path d="M15 8l2.500 3.500L15 15l-2.500-3.500z" fill="#fff"/>', info: '<circle cx="8" cy="8" r="3.500" fill="#F6D27A"/><circle cx="16.500" cy="9" r="3" fill="#A9D2E6"/><path d="M2 20c0-9 12-9 12 0zM16 14c4 0 6 2 6 6h-5" />', look: '<circle cx="12" cy="12" r="8.500" fill="#fff"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="#F6D27A"/>', trips: '<path d="M3 11l18-7-6 17-4-7z" fill="#A9D2E6"/><path d="M11 14l10-10"/>', pw: '<rect x="5" y="10" width="14" height="11" rx="3" fill="#B9DAA5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>', save: '<path d="M7 18a4 4 0 0 1-.5-7.97 5 5 0 0 1 9.6-1.2A3.75 3.75 0 0 1 17 18z" fill="#A9D2E6"/><path d="M12 11.5v5M9.5 14l2.5 2.5 2.5-2.5"/>' };
@@ -1077,6 +1081,33 @@ async function drawRoll() {
   }
   return new Promise(ok => c.toBlob(ok, 'image/png'));
 }
+
+/* ── 手機通知 ── */
+const PS = { s: '', busy: false }; let goTrip = '', told2 = 0;
+const quiet = () => Promise.race([PU.turnOff(), new Promise(r => setTimeout(r, 4000))]).catch(() => { /* 沒網路就算了，手機已經不收 */ });   // 登出前關掉，下一個人才不會收到上一個人的通知
+async function loadPush() { const s = await PU.state(user.id); if (s !== PS.s) { PS.s = s; if (view() === 'push') render(); } }
+// 告訴雲端每天在哪個市町村，晚上才查得到明天的警報。十分鐘看一次，有變才會真的送出
+async function tellPlaces(now) {
+  if (!has() || !user || !navigator.onLine || !now && Date.now() - told2 < 6e5 || await PU.state(user.id) !== 'on') return; told2 = Date.now(); const t = T(), files = {}, l = [], seen = {};
+  if (inJP() && !t.archived && PU.prefOn('warn')) for (const d of t.days.filter(d => d.date >= today())) { const a = d.area || '', p = wxFor(a); if (!p) continue; const k = awKey(p); try { const w = k in seen ? seen[k] : seen[k] = await townOf(p, files); if (w?.f) l.push({ d: d.date, n: a || W.nameOf(w.m.m, w.codes), office: w.f, codes: w.codes }); } catch { return; /* 查不到就保留上次存的，下次再試 */ } }
+  await PU.save(user.id, { [t.id]: l }).catch(e => console.warn(e));
+}
+const pushDo = f => async b => { if (PS.busy) return; PS.busy = true; render(); try { await f(b); } catch (e) { toast(e.message); } PS.busy = false; PS.s = await PU.state(user.id); render(); };
+V.push = () => {
+  const s = PS.s, dis = PS.busy ? 'disabled' : '', say = (h, p) => `<section class="card pad" style="background:var(--yellow-l)"><h3>${h}</h3>${p}</section>`, kinds = b => `<section><h2>會通知什麼</h2><div class="card pad">${PU.KINDS.map(([k, n, x]) => `<div class="li"><div class="g">${n}<small>${x}</small></div>${b ? `<button class="btn sm${PU.prefOn(k) ? ' y' : ''}" data-a="pushSet" data-v="${k}" aria-pressed="${PU.prefOn(k)}" aria-label="${n}" ${dis}>${PU.prefOn(k) ? '開' : '關'}</button>` : ''}</div>`).join('')}</div><p class="soft" style="margin-top:12px">晚上十點到早上七點不會吵你。記帳不會通知。</p></section>`;
+  return back('通知') + ({
+    '': '<p class="soft">正在檢查</p>',
+    home: say('iPhone 要先加入主畫面', `<ol class="steps"><li>用 Safari 打開這個網頁</li><li>按分享按鈕，選「加入主畫面」</li><li>從主畫面的圖示打開，再回到這一頁</li></ol><p class="soft">系統要 iOS 16.4 以上。從主畫面打開要重新登入一次${guest() ? '；你是免註冊加入的，請用邀請碼加入，再選自己的名字' : ''}。</p>`),
+    none: say('這個瀏覽器收不到通知', '<p>如果是從 LINE 點進來的，請改用 Chrome 或 Safari 打開。</p>'),
+    denied: say('通知被手機擋住了', '<p>到手機的設定，找到這個 App 或瀏覽器，把「通知」打開，再回來這裡。</p>'),
+    off: `<button class="btn main wide" data-a="pushOn" style="margin-bottom:18px" ${dis}>${PS.busy ? '正在開啟' : '開啟通知'}</button>` + kinds(),
+    on: `<section class="card pad" style="background:var(--green-l)"><h3>這支手機會收到通知</h3><button class="btn" data-a="pushTest" style="margin-top:10px" ${dis}>傳一則測試通知</button></section>` + kinds(1) + `<button class="btn wide" data-a="pushOff" ${dis}>關閉這支手機的通知</button>`
+  })[s];
+};
+Object.assign(A, {
+  pushOn: pushDo(async () => { await PU.turnOn(user.id); toast('通知開好了'); tellPlaces(1); }), pushOff: pushDo(async () => { await PU.turnOff(); toast('這支手機不再收通知'); }),
+  pushSet: pushDo(async b => { await PU.toggle(user.id, b.v); if (b.v === 'warn') tellPlaces(1); }), pushTest: pushDo(async () => { await PU.test(); toast('送出了，幾秒內會跳出來'); })
+});
 
 /* ── 旅行影片 ── */
 const filmPics = t => [...t.stamp.filter(s => s.ph).map(s => ({ u: s.ph, cap: s.n, d: s.d })), ...t.exps.filter(e => e.photo && !isReceipt(e)).map(e => ({ u: e.photo, cap: e.name, d: e.date })), ...t.diary.flatMap(d => (d.ph || []).map(u => ({ u, cap: '', d: d.d }))), ...t.snap.map(s => ({ u: s.ph, cap: '同一刻', d: s.d }))];
@@ -1229,7 +1260,7 @@ async function openTrip(id) {
   await store.put('cur', id); unwatch = api.watch(id, soon); if (view() === 'game') loadOldGame(); render(); loadWx();
 }
 let st; const soon = () => { clearTimeout(st); st = setTimeout(() => sync?.sync(), 400); };
-const awake = () => { if (document.visibilityState === 'visible' && user && sync) { sync.sync(); loadWx(); loadWarn(); playTick(); } };
+const awake = () => { if (document.visibilityState === 'visible' && user && sync) { sync.sync(); loadWx(); loadWarn(); playTick(); tellPlaces(); } };
 addEventListener('online', () => { lastHtml = ''; awake(); if (!dlg.open && !U.going?.trip) invited(); }); addEventListener('offline', () => { if (sync) { sync.online = false; render(); } }); document.addEventListener('visibilitychange', awake); setInterval(awake, 15000);
 let starting = null;
 async function enter(u) {
@@ -1245,9 +1276,11 @@ sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {   // 不能在這個回�
   if (ev === 'SIGNED_OUT') leaveApp(); else if (s?.user) enter(s.user);
   if (ev === 'PASSWORD_RECOVERY') sheet('one', { title: '設定新密碼', label: '新密碼（至少 6 個字）', v: '', type: 'password', x: 'autocomplete="new-password"', btn: '儲存', async fn(v) { if (v.length < 6) return fail('密碼至少 6 個字'); const { error } = await sb.auth.updateUser({ password: v }); if (error) return fail(authZh(error.message)); toast('密碼已更新'); return true; } });
 }, 0));
+// 點通知打開 App：直接到那趟旅程的那一頁
+{ const g = new URLSearchParams(location.search).get('trip'); if (/^[\w-]{1,60}$/.test(g || '')) { goTrip = g; history.replaceState(null, '', location.pathname + location.hash); } }
 const came = grab(), u0 = savedUser(); if (u0) enter(u0); else if (came) direct(); else render(1);   // 先用手機裡記住的登入資料，沒網路也能打開
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { const ask = () => navigator.onLine && r.active.postMessage('check'); setTimeout(ask, 3000); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && ask()); }).catch(e => console.warn(e));
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data !== 'new') return; newer = true; render(); toast('有新版本', () => location.reload(), '更新'); });
+  navigator.serviceWorker.addEventListener('message', async e => { if (e.data?.go) { const { trip, hash } = e.data.go; if (!user || !sync || U.going) return; if (dlg.open) close(); if (trip && trip !== sync.id) await openTrip(trip); if (V[hash]) location.hash = hash; return render(1); } if (e.data !== 'new') return; newer = true; render(); toast('有新版本', () => location.reload(), '更新'); });
 }

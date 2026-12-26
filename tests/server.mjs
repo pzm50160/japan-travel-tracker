@@ -1,12 +1,12 @@
 // 測試用的假 Supabase：網址格式跟真的一樣，背後是 db.mjs 的本機資料庫，權限規則是真的在跑。
 // 直接執行（node server.mjs）可以在瀏覽器試用；帳號 a@test.test、b@test.test，密碼 test1234
 import http from 'http'; import fs from 'fs'; import path from 'path'; import crypto from 'crypto'; import { fileURLToPath } from 'url';
-import { openDb, as } from './db.mjs';
+import { openDb, as } from './db.mjs'; import { handle } from '../supabase/functions/push/index.ts';
 const V2 = fileURLToPath(new URL('../v2/', import.meta.url)), MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', svg: 'image/svg+xml', webmanifest: 'application/manifest+json' };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-const id = s => { if (!/^[a-z_]+$/i.test(s)) throw new Error('欄位名稱不合法 ' + s); return `"${s}"`; };
+const id = s => { if (!/^[a-z_][a-z_0-9]*$/i.test(s)) throw new Error('欄位名稱不合法 ' + s); return `"${s}"`; };
 export async function start(port, opt) {
-  const db = await openDb(opt), users = new Map(), files = new Map(), st = { db, users, files, down: false, log: [], receipt: null, failNext: null, override: {}, ext: {} };
+  const db = await openDb(opt), users = new Map(), files = new Map(), st = { db, users, files, down: false, log: [], receipt: null, failNext: null, override: {}, ext: {}, push: true, net: null };
   const mk = (email, pw, anon) => { const u = { id: crypto.randomUUID(), email: email || '', aud: 'authenticated', role: 'authenticated', is_anonymous: !!anon, pw, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }; users.set(u.id, u); return u; };
   st.a = mk('a@test.test', 'test1234'); st.b = mk('b@test.test', 'test1234');
   const pub = ({ pw, ...u }) => u;
@@ -18,14 +18,14 @@ export async function start(port, opt) {
     if (t.startsWith('rpc/')) { const k = Object.keys(body || {}); const r = await tx.query(`select ${id(t.slice(4))}(${k.map((x, i) => `${id(x)} => $${i + 1}`).join(',')}) as v`, k.map(x => body[x])); return [200, r.rows[0].v]; }
     const T = id(t), args = [], w = []; let ord = '', lim = '';
     for (const [k, v] of q) {
-      if (['select', 'columns', 'on_conflict'].includes(k)) continue;
+      if (['select', 'columns', 'on_conflict'].includes(k)) continue; if (v === 'is.null') { w.push(`${T}.${id(k)} is null`); continue; }
       if (k === 'order') { ord = ' order by ' + v.split(',').map(x => { const [c, d] = x.split('.'); return id(c) + (d === 'desc' ? ' desc' : ''); }).join(','); continue; }
       if (k === 'limit' || k === 'offset') { lim += ` ${k} ${+v}`; continue; }
       const i = v.indexOf('.'), o = v.slice(0, i), x = v.slice(i + 1);
       if (o === 'in') { args.push(x.slice(1, -1).split(',').map(y => y.replace(/^"|"$/g, ''))); w.push(`${T}.${id(k)}::text = any($${args.length})`); }
       else { args.push(x); w.push(`${T}.${id(k)} ${{ eq: '=', gte: '>=' }[o]} $${args.length}`); }
     }
-    const where = w.length ? ' where ' + w.join(' and ') : '', cols = (q.get('select') || '*').split(',').map(c => c === '*' ? `${T}.*` : `${T}.${id(c)}`).join(',');
+    const where = w.length ? ' where ' + w.join(' and ') : '', cols = (q.get('select') || '*').split(',').map(c => { const j = /^(\w+):(\w+)->>(\w+)$/.exec(c); return c === '*' ? `${T}.*` : j ? `${T}.${id(j[2])}->>'${j[3]}' as ${id(j[1])}` : `${T}.${id(c)}`; }).join(',');
     const ret = pref.includes('return=representation') ? ' returning ' + cols : '', ok = ret ? 200 : 204;
     if (req.method === 'GET') return [200, (await tx.query(`select ${cols} from ${T}${where}${ord}${lim}`, args)).rows];
     if (req.method === 'DELETE') return [ok, (await tx.query(`delete from ${T}${where}${ret}`, args)).rows];
@@ -39,11 +39,13 @@ export async function start(port, opt) {
       const pk = (await tx.query(`select a.attname from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey) where i.indrelid = '${t}'::regclass and i.indisprimary`)).rows.map(r => id(r.attname));
       conf = ` on conflict (${pk}) do update set ${c.map(x => `${x} = excluded.${x}`).join(',')}`;
     }
+    if (pref.includes('ignore-duplicates')) conf = ' on conflict do nothing';
     return [201, (await tx.query(`insert into ${T} (${c}) select ${c} from json_populate_recordset(null::${T}, $1::json)${conf}${ret}`, [JSON.stringify([body].flat())])).rows];
   }
-  const rest = (req, url, body) => as(db, who(req), tx => query(tx, req, url, body)).catch(e => [e.code === '42501' ? 403 : e.code === '42P01' ? 404 : 400, { code: e.code === '42P01' ? 'PGRST205' : e.code, message: e.message }]);
+  const rest = (req, url, body) => as(db, req.headers.apikey === 'service' ? { service: true } : who(req), tx => query(tx, req, url, body)).catch(e => [e.code === '42501' ? 403 : e.code === '42P01' ? 404 : 400, { code: e.code === '42P01' ? 'PGRST205' : e.code, message: e.message }]);
 
   const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+  st.fn = (r, at) => handle(r, k => ({ SUPABASE_URL: `http://localhost:${port}`, SUPABASE_SERVICE_ROLE_KEY: 'service' })[k], (u, o) => String(u).startsWith('http://localhost') ? fetch(u, o) : st.net(String(u), o), at);   // 真正的發送程式；外面的通知服務由測試自己假裝
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x'), p = url.pathname;
     const send = (s, b, h) => { const raw = Buffer.isBuffer(b) || typeof b === 'string'; res.writeHead(s, { ...H, 'content-type': 'application/json', ...h }); res.end(b === undefined || s === 204 ? undefined : raw ? b : JSON.stringify(b)); };
@@ -67,6 +69,7 @@ export async function start(port, opt) {
         if (['GET', 'HEAD'].includes(req.method)) return files.has(f) ? send(200, files.get(f), { 'content-type': 'image/jpeg' }) : send(404, { message: 'not found' });
         const i = buf.indexOf(Buffer.from([0xff, 0xd8])); files.set(f, i > 0 ? buf.subarray(i, buf.lastIndexOf('\r\n--')) : buf); return send(200, { Key: f, Id: '1' });
       }
+      if (p === '/functions/v1/push') { if (!st.push) return send(404, { message: 'not found' }); const r = await st.fn(new Request('http://x', { method: 'POST', headers: req.headers.authorization ? { authorization: req.headers.authorization } : {}, body: buf })); return send(r.status, await r.text()); }
       if (p === '/functions/v1/scan-receipt') return st.receipt ? send(200, { receipt: structuredClone(st.receipt) }) : send(500, { error: st.scanErr || '辨識失敗' });
       if (/^\/ext\/(tile|cam)\//.test(p)) return send(200, fs.readFileSync(path.join(V2, 'icon-192.png')), { 'content-type': 'image/png' });   // 假的地圖圖磚和直播縮圖
       if (p.startsWith('/ext/')) { const k = p.split('/')[2], v = st.ext[k]; st.log.push('EXT ' + k + url.search); return v ? send(200, typeof v === 'function' ? await v(url.searchParams, p) : v) : send(500, {}); }   // 匯率、天氣、地點這些外部服務也用假的
