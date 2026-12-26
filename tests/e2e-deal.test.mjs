@@ -12,11 +12,11 @@ before(async () => {
 });
 after(async () => { await B?.close(); S?.close(); });
 test('建立大老二：旅伴先幫你選好，可以抽處罰、設定打幾局', async () => {
-  await A.go('game'); await A.tap('建立第一個場次'); await pick('大老二'); await A.tap('加倍規則，可以改', 'summary'); await A.see('8 張以上：2 倍、手上有老二：2 倍、一張都沒出：2 倍、尾張老二：2 倍'); await A.shot('419規則'); assert.ok(await over(A) <= 1); await A.tap('幫我想一個'); assert.ok((await A.p.$eval('[data-f=stake]', e => e.value)).length > 3); await A.fill('stake', '請大家喝熱飲'); await pick('5 局'); await A.shot('420新場次'); assert.ok(await over(A) <= 1);
+  await A.go('game'); await A.tap('建立第一個場次'); await pick('大老二'); await A.tap('加倍規則，可以改', 'summary'); await A.see('超過 8 張：2 倍、手上有老二：2 倍、一張都沒出：2 倍、尾張老二：2 倍'); await A.shot('419規則'); assert.ok(await over(A) <= 1); await A.tap('幫我想一個'); assert.ok((await A.p.$eval('[data-f=stake]', e => e.value)).length > 3); await A.fill('stake', '請大家喝熱飲'); await pick('5 局'); await A.shot('420新場次'); assert.ok(await over(A) <= 1);
   await A.ok('已建立'); assert.match(await main(), /最後一名要：請大家喝熱飲/); assert.match(await main(), /大老二・打 5 局，還剩 5 局/); assert.equal((await A.p.$$('.seats .av')).length, 3);
 });
 test('記一局大老二：只填剩幾張，分數馬上算給你看；沒選誰出完不能存', async () => {
-  await A.tap('記一局'); await put('小美', 3); await save(); await A.see('請選誰先出完'); await row('阿明', '[data-a=gWin]'); await put('小美', 3); await put('大華', 12); assert.match(await sum(), /阿明 \+27 小美 -3 大華 -24 大華：12 × 2（8 張以上）/); await flag('大華', '手上有老二'); assert.match(await sum(), /大華 -48/); await flag('阿明', '尾張老二'); assert.match(await sum(), /阿明 \+102 小美 -6 大華 -96/); await A.shot('421大老二'); await flag('大華', '手上有老二'); await flag('阿明', '尾張老二'); assert.equal((await A.p.$$('dialog .gr.win input')).length, 0, '出完的人不用填');
+  await A.tap('記一局'); await put('小美', 3); await save(); await A.see('請選誰先出完'); await row('阿明', '[data-a=gWin]'); await put('小美', 3); await put('大華', 12); assert.match(await sum(), /阿明 \+27 小美 -3 大華 -24 大華：12 × 2（超過 8 張）/); await flag('大華', '手上有老二'); assert.match(await sum(), /大華 -48/); await flag('阿明', '尾張老二'); assert.match(await sum(), /阿明 \+102 小美 -6 大華 -96/); await A.shot('421大老二'); await flag('大華', '手上有老二'); await flag('阿明', '尾張老二'); assert.equal((await A.p.$$('dialog .gr.win input')).length, 0, '出完的人不用填');
   assert.ok(await over(A) <= 1); await A.ok('已記錄這一局'); await A.synced(); const r = (await docs('round'))[0].data; assert.deepEqual(Object.values(r.s).sort((a, b) => a - b), [-24, -3, 27]); assert.equal(r.m, 'big2'); assert.match(await main(), /剩 12 張 × 2/);
 });
 test('修改那一局：張數和贏家都還在，改了分數跟著變', async () => {
@@ -42,12 +42,12 @@ test('撿紅點、抓輸家、抽誰先出牌', async () => {
   await A.sel('[data-a=gPick][data-id=all]'); await A.see('排名'); assert.ok(await over(A) <= 1);
 });
 test('排七：填蓋幾點就好，自動找出贏的人；脫手、尾張 7、全蓋點一下就加倍', async () => {
-  await A.tap('＋', '[data-a=gNew]'); await pick('排七'); await A.see('脫手：2 倍、尾張 7：4 倍、全蓋算贏：5 倍'); await A.shot('427排七規則'); await A.ok('已建立'); await A.tap('記一局'); await save(); await A.see('沒蓋牌的填 0'); await put('阿明', 4); await put('小美', 18); await put('大華', 52); assert.match(await sum(), /阿明 \+122 小美 -18 大華 -104 大華：52 × 2（50 點以上）/); assert.match(await A.p.$eval('dialog .gr.win', e => e.innerText), /阿明/);
+  await A.tap('＋', '[data-a=gNew]'); await pick('排七'); await A.see('脫手：2 倍、尾張 7：4 倍、全蓋算贏：5 倍、接龍一條：+5 分'); await A.shot('427排七規則'); await A.ok('已建立'); await A.tap('記一局'); await save(); await A.see('沒蓋牌的填 0'); await put('阿明', 4); await put('小美', 18); await put('大華', 52); assert.match(await sum(), /阿明 \+122 小美 -18 大華 -104 大華：52 × 2（超過 50 分）/); assert.match(await A.p.$eval('dialog .gr.win', e => e.innerText), /阿明/);
   await flag('阿明', '尾張 7'); assert.match(await sum(), /小美 -72 大華 -416/); await wait(200); await A.shot('428排七'); assert.ok(await over(A) <= 1); await A.ok('已記錄這一局'); assert.match(await main(), /阿明 尾張 7 \+488/); assert.match(await main(), /蓋 52 點 × 8/);
   await A.sel('.rnd'); assert.match(await sum(), /大華 -416/, '打開修改，尾張 7 還在'); await flag('大華', '全蓋'); assert.match(await sum(), /小美 -90 大華 \+90/); assert.equal(await A.p.$$eval('dialog .gr input', a => a.length), 2, '全蓋的人不用填'); assert.equal(await A.p.$$eval('dialog [data-k=last7][aria-pressed=true]', a => a.length), 0, '有人全蓋，別人就不是尾張 7'); await A.shot('429全蓋'); await A.ok('已更新'); assert.match(await main(), /大華 全蓋 \+90/);
 });
 test('排七同分：直接點名字選誰贏；規則改了只影響之後，以前那局不變', async () => {
-  await A.tap('記一局'); await put('阿明', 5); await put('小美', 5); await put('大華', 20); await A.see('最少的同分'); await A.tap('小美', '#gsum button'); assert.match(await sum(), /阿明 -5 小美 \+25 大華 -20/); await A.ok('已記錄這一局');
+  await A.tap('記一局'); await put('阿明', 5); await put('小美', 5); await put('大華', 20); await A.see('誰先到這個分數'); await A.tap('小美', '#gsum button'); assert.match(await sum(), /阿明 -5 小美 \+25 大華 -20/); const run = () => A.p.evaluate(() => [...document.querySelectorAll('dialog .gr')].find(e => e.innerText.includes('大華')).querySelector('[data-a=gRun]').click()); await run(); assert.match(await sum(), /大華 -15 大華：20 − 5（接龍 1 條）＝ 15/); await A.shot('430接龍'); for (let i = 0; i < 4; i++) await run(); assert.match(await sum(), /大華 -20$/, '按到四條再按一次就歸零'); await run(); await A.ok('已記錄這一局'); assert.match(await main(), /大華 蓋 20 點・接龍 1 條 -15/);
   await A.tap('場次設定'); await A.p.$$eval('dialog .rul', a => [...a.find(e => e.innerText.includes('全蓋')).querySelectorAll('button')].find(e => e.innerText === '不算').click()); await A.ok('已更新'); await A.p.$$eval('.rnd', a => a.at(-1).click()); await A.see('全蓋'); assert.match(await sum(), /大華 \+90/); await A.sel('[data-a=close]'); await A.tap('記一局'); assert.doesNotMatch(await A.p.$eval('dialog', e => e.innerText), /全蓋/); await A.sel('[data-a=close]');
 });
 test('中途換玩法：之前記的那幾局不變，照原本的玩法改', async () => {

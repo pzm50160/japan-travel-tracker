@@ -4,21 +4,23 @@ import { gstat } from './core.js';
 export const MODES = [
   { id: '', n: '自己記分', t: '每個人贏多少、輸多少自己填，什麼遊戲都能用。' },
   { id: 'big2', n: '大老二', t: '選誰先出完，其他人填剩幾張。剩幾張輸幾分，全部給贏的人。', u: '張' },
-  { id: 'sev', n: '排七', t: '填每個人蓋了幾點。蓋最少的贏，其他人蓋幾點就輸幾點。', u: '點' },
+  { id: 'sev', n: '排七', t: '填每個人蓋了幾點。輸分最少的贏，其他人輸幾分就給他幾分。', u: '點' },
   { id: 'red', n: '撿紅點', t: '填每個人撿到幾點，自動減掉平均。', u: '點' },
   { id: 'win', n: '選贏家', t: '每局選一個贏的，其他人各輸 1 分給他。' },
   { id: 'lose', n: '抓輸家', t: '抽鬼牌、心臟病都適合。每局選一個輸的，其他人各贏 1 分。' }
 ];
 export const mode = id => MODES.find(m => m.id === (id || '')) || MODES[0];
 // 加倍規則。各家不同，所以倍數和門檻都能在場次裡改，這裡只放預設值；碰在一起就一直乘。
-// d：預設幾倍（1 是不加）；n：滿多少才算；on：要自己點的，lose 點在輸的人身上、win 點在贏的人身上，沒寫的自動判斷
+// d：預設幾倍（1 是不加）；n：超過多少才算（剛好那個數不算）；add：不是倍數，是一條抵幾分；on：要自己點的，lose 點在輸的人身上、win 點在贏的人身上，沒寫的自動判斷
 export const RULES = {
-  big2: [{ k: 'big', n: 8, u: '張以上', d: 2 }, { k: 'two', t: '手上有老二', d: 2, on: 'lose' }, { k: 'all', t: '一張都沒出', d: 2 }, { k: 'last2', t: '尾張老二', d: 2, on: 'win' }, { k: 'last3', t: '尾張梅花 3', d: 1, on: 'win' }, { k: 'bomb', t: '手上有鐵支或同花順', d: 1, on: 'lose' }],
-  sev: [{ k: 'pts', n: 50, u: '點以上', d: 2 }, { k: 'huge', n: 100, u: '點以上', d: 1 }, { k: 'off', t: '脫手', d: 2 }, { k: 'last7', t: '尾張 7', d: 4, on: 'win' }, { k: 'cov', t: '全蓋', d: 5, on: 'win' }]   // 尾張 7 已經包含脫手，兩個不一起乘。全蓋：那個人算贏。-1 是不算這條
+  big2: [{ k: 'big', n: 8, u: '張', d: 2 }, { k: 'two', t: '手上有老二', d: 2, on: 'lose' }, { k: 'all', t: '一張都沒出', d: 2 }, { k: 'last2', t: '尾張老二', d: 2, on: 'win' }, { k: 'last3', t: '尾張梅花 3', d: 1, on: 'win' }, { k: 'bomb', t: '手上有鐵支或同花順', d: 1, on: 'lose' }],
+  sev: [{ k: 'pts', n: 50, u: '分', d: 2 }, { k: 'huge', n: 100, u: '分', d: 1 }, { k: 'off', t: '脫手', d: 2 }, { k: 'last7', t: '尾張 7', d: 4, on: 'win' }, { k: 'cov', t: '全蓋', d: 5, on: 'win' }, { k: 'run', t: '接龍一條', d: 5, add: 1 }]   // 尾張 7 已經包含脫手，兩個不一起乘。全蓋：那個人算贏。-1 是不算這條
 };
 export const HAND = 13, handOf = ru => +ru?.hand || HAND;   // 大老二一個人拿幾張。三個人把牌全部發完是 17 張
-export const rules = (m, ru = {}) => (RULES[m] || []).map(r => { const n = r.n && (parseInt(ru?.[r.k + 'N']) || r.n); return { ...r, n, t: r.t || `${n} ${r.u}`, v: +(ru?.[r.k] ?? r.d) }; });
-export const ruleText = (m, ru) => rules(m, ru).filter(r => r.v > 1 || r.k === 'cov' && r.v > 0).map(r => r.t + (r.k === 'cov' ? '算贏' : '') + (r.v > 1 ? `：${r.v} 倍` : '')).join('、');
+export const rules = (m, ru = {}) => (RULES[m] || []).map(r => { const n = r.n && (parseInt(ru?.[r.k + 'N']) || r.n); return { ...r, n, t: r.t || `超過 ${n} ${r.u}`, v: +(ru?.[r.k] ?? r.d) }; });
+export const ruleText = (m, ru) => rules(m, ru).filter(r => r.v > 1 || r.k === 'cov' && r.v > 0).map(r => r.t + (r.k === 'cov' ? '算贏' : '') + (r.add ? `：+${r.v} 分` : r.v > 1 ? `：${r.v} 倍` : '')).join('、');
+// 排七的輸分：蓋的點數，每接完一條龍抵幾分。可能抵到變負的（就是正分）
+export const lost = (c, runs, ru) => (parseInt(c) || 0) - (+runs || 0) * Math.max(0, rules('sev', ru).find(r => r.k === 'run').v);
 export const redSum = n => n === 4 ? 280 : 210;   // 撿紅點的總點數：紅牌 210；四個人玩時黑桃 A 算 30、梅花 A 算 40
 // 算一局的分數。bad：不能存；warn：看起來怪怪的，但各家規則不同，還是可以存；why：有加倍的人怎麼算出來的；tie：同分要選誰贏
 export function score(m, ids, c, { win, f = {}, ru } = {}) {
@@ -28,15 +30,15 @@ export function score(m, ids, c, { win, f = {}, ru } = {}) {
   const R = Object.fromEntries(rules(m, ru).map(x => [x.k, x])), cov = m === 'sev' && R.cov.v > 0 && ids.find(id => f[id + ':cov']);
   if (m === 'sev') {
     if (ids.some(id => id !== cov && !/\d/.test(c[id] ?? ''))) return r('每個人都要填蓋了幾點，沒蓋牌的填 0');
-    const lo = Math.min(...ids.map(v)), tie = ids.filter(id => v(id) === lo); if (cov) win = cov; else if (tie.length === 1) win = tie[0]; else if (!tie.includes(win)) { win = ''; return r('最少的同分，選誰贏（通常是蓋的張數少，或先出完的人）', '', { tie }); }
+    const pt = id => lost(v(id), f[id + ':run'], ru), lo = Math.min(...ids.map(pt)), tie = ids.filter(id => pt(id) === lo); if (cov) win = cov; else if (tie.length === 1) win = tie[0]; else if (!tie.includes(win)) { win = ''; return r('同分，誰先到這個分數？點他，算他贏', '', { tie }); }
   }
   if (!ids.includes(win)) return r(m === 'big2' ? '請選誰先出完' : m === 'lose' ? '請選這局輸的人' : '請選這局贏的人');
   if (!RULES[m]) { ids.forEach(id => { s[id] = (id === win ? n - 1 : -1) * (m === 'lose' ? -1 : 1); }); return r(); }
-  const on = (id, k) => !!f[`${id}:${k}`], hand = handOf(ru), hit = m === 'big2'
-    ? id => ({ big: v(id) >= R.big.n, two: on(id, 'two'), all: v(id) >= hand, last2: on(win, 'last2'), last3: on(win, 'last3'), bomb: on(id, 'bomb') })
-    : id => ({ pts: v(id) >= R.pts.n, huge: v(id) >= R.huge.n, off: !cov && !v(win) && !(on(win, 'last7') && R.last7.v > 1), last7: !cov && !v(win) && on(win, 'last7'), cov: !!cov });
-  let t = 0; for (const id of ids) if (id !== win) { if (m === 'big2' && !v(id)) return r('沒出完的人都要填剩幾張'); const h = hit(id), l = Object.values(R).filter(x => h[x.k] && x.v > 1), p = l.reduce((a, x) => a * x.v, v(id)); s[id] = -p || 0; t += p; if (l.length && p) why[id] = v(id) + ' ' + l.map(x => `× ${x.v}（${x.t}）`).join(''); }
-  s[win] = t; const over = m === 'big2' && ids.find(id => id !== win && v(id) > hand + (hand > HAND ? 1 : 0)); return r('', over ? `有人剩 ${v(over)} 張，可是設定每人發 ${hand} 張。發牌方式不一樣的話，到「場次設定」改。` : '');
+  const net = id => m === 'sev' ? lost(v(id), f[id + ':run'], ru) : v(id), on = (id, k) => !!f[`${id}:${k}`], hand = handOf(ru), hit = m === 'big2'
+    ? id => ({ big: v(id) > R.big.n, two: on(id, 'two'), all: v(id) >= hand, last2: on(win, 'last2'), last3: on(win, 'last3'), bomb: on(id, 'bomb') })
+    : id => ({ pts: net(id) > R.pts.n, huge: net(id) > R.huge.n, off: !cov && !v(win) && !(on(win, 'last7') && R.last7.v > 1), last7: !cov && !v(win) && on(win, 'last7'), cov: !!cov });
+  let t = 0; for (const id of ids) if (id !== win) { if (m === 'big2' && !v(id)) return r('沒出完的人都要填剩幾張'); const h = hit(id), l = Object.values(R).filter(x => h[x.k] && x.v > 1), b = Math.max(0, net(id)), p = l.reduce((a, x) => a * x.v, b), k = b === v(id) ? '' : `${v(id)} − ${v(id) - net(id)}（接龍 ${f[id + ':run']} 條）＝ ${net(id)}`; s[id] = -p || 0; t += p; if (k || l.length && p) why[id] = (k || v(id)) + (l.length && p ? ' ' + l.map(x => `× ${x.v}（${x.t}）`).join('') : ''); }
+  s[win] = t; if (m === 'sev' && R.run.v > 0 && ids.reduce((a, id) => a + (+f[id + ':run'] || 0), 0) > 4) return r('', '接龍加起來超過 4 條了，一副牌最多 4 條。'); const over = m === 'big2' && ids.find(id => id !== win && v(id) > hand + (hand > HAND ? 1 : 0)); return r('', over ? `有人剩 ${v(over)} 張，可是設定每人發 ${hand} 張。發牌方式不一樣的話，到「場次設定」改。` : '');
 }
 const totals = (g, n = g.rounds.length) => new Map(g.players.map(p => [p.id, g.rounds.slice(0, n).reduce((t, r) => t + (r.s[p.id] || 0), 0)]));
 const tops = t => { const l = [...t], m = Math.max(...l.map(x => x[1])); return l.filter(x => x[1] === m).map(x => x[0]); };
