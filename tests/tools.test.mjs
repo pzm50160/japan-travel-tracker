@@ -67,3 +67,7 @@ test('天氣要查哪幾天：十六天內查預報，更遠的查去年同一�
   assert.deepEqual(X.wxPlan(['2027-02-10', '2027-02-12'], '2026-12-24'), { now: null, past: ['2026-02-10', '2026-02-12'], years: 1 });
   assert.deepEqual(X.wxPlan(['2028-02-28', '2028-02-29'], '2027-12-01').past, ['2027-02-28', '2027-02-28']); assert.deepEqual(X.wxPlan(['2028-02-10'], '2026-12-24').past, ['2026-02-10', '2026-02-10']); assert.deepEqual(X.wxPlan(['2026-01-01'], '2026-12-24'), { now: null, past: null, years: 0 });
 });
+test('導航連結：直接開始帶路；先用指定的搜尋字和地址，都沒有就用標好的位置，不拿自己取的名字去猜', () => {
+  const g = (s, r) => new URL(X.goUrl(s, r)).searchParams; assert.equal(g({ name: '監獄', q: '博物館網走監獄', addr: '網走市' }, 'car').get('destination'), '博物館網走監獄'); assert.equal(g({ name: '集合點', ll: '43.99,144.23' }, 'car').get('destination'), '43.99,144.23'); assert.equal(g({ name: '網走站' }, 'car').get('destination'), '網走站');
+  assert.equal(g({ name: 'x' }, 'car').get('dir_action'), 'navigate'); assert.equal(g({ name: 'x' }, 'car').get('travelmode'), 'driving'); assert.equal(g({ name: 'x' }, 'walk').get('travelmode'), 'walking'); assert.equal(g({ name: 'x' }, 'plane').get('travelmode'), null);
+});

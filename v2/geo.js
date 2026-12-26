@@ -1,5 +1,5 @@
 // 地圖用的純計算：座標、距離、投影、路線順序。不碰畫面與網路。
-import { stayOf } from './core.js';
+import { stayOf, clock, addDay } from './core.js';
 // 地點的座標存成文字「緯度,經度」，跟地點的其他欄位一樣可以直接存檔
 export function ll(s) { const m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(s?.ll || ''); return m && Math.abs(m[1]) <= 85 && Math.abs(m[2]) <= 180 ? [+m[1], +m[2]] : null; }
 export const llText = p => p.map(v => +v.toFixed(5)).join(',');
@@ -78,3 +78,19 @@ export function around(T, p, next) {
   return d <= 1 ? { t: '在' + nm, s } : d <= 15 ? { t: `在${nm}附近`, s } : s ? { t: '在路上', s } : null;
 }
 export const closest = (l, p, max) => l.reduce(([b, m], x) => { const d = dist(p, [x.lat, x.lon]); return d <= m ? [x, d] : [b, m]; }, [null, max])[0];
+
+/* ── 副駕模式 ── */
+// 這天要開去的地方，照順序；沒有地點的項目不算，晚上回住宿排最後（m 是預定幾分，沒寫時間就是 null）
+export function legs(T, date) {
+  const d = T.days.find(x => x.date === date); if (!d) return []; const c = clock(d.items), h = stayOf(T, date)?.spot, out = [], put = x => { if (T.spots[x.k] && x.k !== out.at(-1)?.k) out.push({ ...x, date }); };
+  d.items.forEach((i, n) => put({ id: i.id, k: i.spot, m: c[n], t: i.t || '', txt: i.txt, sub: i.sub || '', tr: i.tr?.[0] || '' })); if (h) put({ id: 'stay:' + date, k: h, m: null, t: '', txt: '回住宿', sub: '', tr: '' }); return out;
+}
+// 現在該往哪一站開。p 是人的位置；keep 是上次看到的那一站 { d, id, min 最後看到的時間, man 自己換的, near 換的時候人就在旁邊 }
+// 路上晚到了不能自己跳到再下一站，所以知道人在哪時，畫面開著就一直是同一站，開到 500 公尺內才往下
+export function ahead(T, date, min, p, keep) {
+  const L = legs(T, date), far = k => { const q = p && ll(T.spots[k]); return q ? dist(p, q) : Infinity; }, here = k => far(k) <= .5, past = x => !!x && x.m != null && x.m <= min;
+  let i = Math.min(L.findLastIndex(past) + 1, Math.max(L.length - 1, 0)), at = ''; const k = keep?.d === date && keep.min <= min ? L.findIndex(x => x.id === keep.id) : -1, ago = min - keep?.min, on = L.findLastIndex(x => past(x) && here(x.k)), bed = stayOf(T, addDay(date, -1))?.spot;
+  if (k >= 0 && keep.man && ago < 120) i = k; else if (on >= 0) i = on + 1; else if (bed && min < 720 && here(bed)) i = 0; else if (k >= 0 && (p && ago < 30 || !past(L[k + 1]))) i = k;
+  if (!(k === i && keep.man && keep.near)) while (i < L.length && here(L[i].k)) at = L[i++].k;
+  const x = L[i] || T.days.filter(d => d.date > date).map(d => legs(T, d.date)[0]).find(Boolean) || null, km = x ? far(x.k) : Infinity; return { x, at: at || (on >= 0 ? L[on].k : ''), km: km < Infinity ? km : null, prev: L[i - 1]?.id || '', next: L[i + 1]?.id || '' };
+}

@@ -49,6 +49,8 @@ export function route(T, date) {
   if (a.length < 2) return ''; const mid = a.slice(1, -1).slice(0, 9);
   return 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', origin: a[0], destination: a.at(-1), ...(mid.length ? { waypoints: mid.join('|') } : {}) });
 }
+// 直接開始帶路。自己取的地點名稱可能查不到，所以排在標好的位置後面
+export const goUrl = (s, ride) => { const m = { car: 'driving', walk: 'walking', train: 'transit', bus: 'transit' }[ride]; return 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', destination: s.q || s.addr || s.ll || s.name, ...(m && { travelmode: m }), dir_action: 'navigate' }); };
 export function ics(T) {
   const x = s => String(s || '').replace(/[\\;,]/g, c => '\\' + c).replace(/\r?\n/g, '\\n'), day = s => s.replaceAll('-', ''), enc = new TextEncoder(), out = [];
   const at = (date, m) => day(addDay(date, Math.floor(m / 1440))) + 'T' + toTime(m % 1440).replace(':', '') + '00';
