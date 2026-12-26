@@ -208,7 +208,7 @@ const V = {
       旅途中: [['drive', '副駕模式', '大字看下一站、還有多遠、幾點天黑、有沒有警報'], ['now', '當地現況', '即時畫面、逐時天氣、開車提醒'], ['map', '旅程地圖', '每一站標在地圖上，還能播放整趟路線'], ['find', '搜尋', '行程、地點、帳目、待辦一次找'], ['phrases', '會話卡', '點一下放大給對方看'], ['sos', '緊急聯絡', '報警、救護、道路救援'], ['local', '當地資料', '必吃、活動、伴手禮、規定'], ...(R.on(t) || t.tax.length ? [['tax', '退稅清單', (n => n ? `${n} 張收據還沒退完` : t.tax.length ? `${t.tax.length} 張收據都處理好了` : '買東西的稅怎麼拿回來')(t.tax.filter(x => !x.got && !x.off).length)]] : []), ...(t.cur === 'TWD' ? [] : [['conv', '匯率換算', `1 ${CUR[t.cur]?.[0] || t.cur} ＝ ${t.rate} 台幣`]])],
       一起玩: [['cap', '給未來的信', (l => l.length ? `${l.length} 封・${today() >= t.end ? '可以拆了' : md(t.end) + ' 才能拆'}` : '現在寫，旅程最後一天一起拆')(t.cap)], ['bet', '打賭', t.bet.length ? `${t.bet.length} 題・公布了 ${t.bet.filter(b => b.ans).length} 題` : '看不看得到流冰？大家先押，之後對答案'], ['quest', '祕密任務', '每人每天抽一張，晚上九點公布'], ['snap', '同一刻', '每天一個神祕時間，大家同時拍一張']],
       紀錄: [['paper', '旅行報紙', '每天自動排成一張，還能存成一本'], ['award', '頒獎典禮', '最後一天，看誰拿到什麼獎'], ['backup', '備份整趟旅程', '行程、帳目、日記和照片存成一個檔案'], ['stamp', '集章冊', (p => p.all ? `每到一個景點蓋一個章・${p.got} / ${p.all}` : '每到一個景點蓋一個章')(ST.progress(t))], ['wild', '動物圖鑑', (c => c.all ? `路上遇到的動物・拍到 ${c.got} / ${c.all} 種` : '把路上遇到的動物拍下來')(WL.count(t))], ['film', '旅行影片', '自動剪成有配樂的影片，傳給大家'], ['memoir', '回憶錄', '日記、照片、海報、存成 PDF'], ['game', '牌局計分', `${t.games.length} 場・共 ${sum(t.games, g => g.rounds.length)} 局`]], 設定: [['info', '旅程與成員', '名稱、日期、匯率、旅伴、邀請碼'], ['push', '通知', '同一刻、投票、氣象警報，App 沒開也收得到'], ['look', '外觀', '淺色或深色'], ['trips', '我的旅程', '切換、建立、加入旅程，登出'], ...(guest() ? [] : [['pw', '修改密碼', '換成只有自己知道的密碼']])] };
-    return `<h1 style="margin-bottom:14px">更多</h1>${Object.entries(L).map(([h, l]) => `<section><h2>${h}</h2><div class="card pad">${l.map(([k, a, b]) => `<a class="li" style="text-decoration:none;min-height:60px" href="#${k}" ${k === 'pw' ? 'data-a="pw"' : ''}>${qi(k)}<div class="g" style="font-size:18px">${a}<small>${b}</small></div><span aria-hidden="true">›</span></a>`).join('')}</div></section>`).join('')}`;
+    return `<h1 style="margin-bottom:14px">更多</h1>${Object.entries(L).map(([h, l]) => `<section><h2>${h}</h2><div class="card pad">${l.map(([k, a, b]) => `<a class="li" style="text-decoration:none;min-height:60px" href="#${k}" ${k === 'pw' ? 'data-a="pw"' : ''}>${qi(k)}<div class="g" style="font-size:18px">${a}<small>${b}</small></div><span aria-hidden="true">›</span></a>`).join('')}</div></section>`).join('')}${verCard()}`;
   },
   save() {
     const t = T(), pre = U.pre, nP = C.tripPhotos(t).length, nT = G2.tiles(G2.stops(t).map(s => s.p)).length;
@@ -328,6 +328,14 @@ function rollNums() {   // 金額和上次看到的不一樣時，數字跑過�
   }
 }
 let newer = false;   // 新版已經存進手機，等這個畫面重新打開
+// 問離線程式一件事並等它回答；沒有回答（還沒準備好、舊版不會答）就是 null
+const askSw = (m, ms) => new Promise(ok => { const w = navigator.serviceWorker?.controller; if (!w) return ok(null); const c = new MessageChannel(), t = setTimeout(() => ok(null), ms); c.port1.onmessage = e => { clearTimeout(t); ok(e.data); }; w.postMessage(m, [c.port2]); });
+const VER = { d: null, on: false, busy: false };
+function verCard() {
+  if (!VER.d && !VER.on && !newer) { VER.on = true; askSw('ver', 6000).then(d => { VER.on = false; VER.d = d; if (d && view() === 'more') render(); }); }   // 問不到就等下次打開這一頁再問
+  const at = VER.d?.at && new Date(VER.d.at), t = newer ? '有新版本<small>按更新就換好，記帳和行程都還在</small>' : `${at ? `版本 <span class="num">${at.getFullYear()}/${at.getMonth() + 1}/${at.getDate()} ${C.toTime(at.getHours() * 60 + at.getMinutes())}</span>` : '版本'}<small>${VER.d ? `代號 ${esc(VER.d.code)}，可和旅伴對照` : '有網路時會自動檢查新版'}</small>`;
+  return `<section class="card pad newer" id="ver"><div class="g" style="font-size:18px">${t}</div><button class="btn sm${newer ? ' y' : ''}" data-a="${newer ? 'renew' : 'verChk'}" ${VER.busy ? 'disabled' : ''}>${newer ? '更新' : VER.busy ? '檢查中' : '檢查更新'}</button></section>`;
+}
 function render(top) {
   if (dragging) return; if (!top && held && Date.now() - held < 2000) { owed ||= setTimeout(() => { owed = held = 0; render(); }, 2000); return; } cache = null;
   document.body.classList.toggle('out', !user || !!U.going); if (!user || U.going) { move(null); $('#app').innerHTML = lastHtml = authView(); keepMoving(); $('#offBar').innerHTML = ''; return; }
@@ -586,6 +594,7 @@ const A = {
   share: () => navigator.share({ title: T().name, text: `一起加入「${T().name}」，點開連結、選自己是誰就能加入，不用註冊：\n${link()}` }).catch(() => {}),
   goSplit() { U.money = 'split'; location.hash = 'money'; }, invite: () => navigator.share ? A.share() : A.copy({ v: link(), m: '邀請連結已複製，貼到 LINE 給旅伴' }),
   trips() { location.hash = 'trips'; loadList(); }, async pick(b) { await openTrip(b.id); location.hash = 'today'; render(1); }, reload: () => loadList(), renew: () => location.reload(),
+  async verChk() { VER.busy = true; render(); const r = await askSw('check', 30000); VER.busy = false; render(); if (r === 'same') toast('已經是最新版'); else if (r !== 'new') toast('檢查不到，請確認網路後再試一次'); },
   newTrip() { if (!navigator.onLine) return toast('建立旅程需要網路'); const s = addDay(today(), 30); sheet('newTrip', { from: '', name: '', start: s, end: addDay(s, 4), cur: 'JPY', rate: CUR.JPY[2], main: 'TWD', budget: '', me: has() ? M(me()).n : '', emoji: has() && EMOJIS.includes(M(me()).e) ? M(me()).e : EMOJIS[0] }); }, join: () => navigator.onLine ? sheet('join', { code: '' }) : toast('加入旅程需要網路'),
   authMode(b) { U.auth = b.v; render(); }, async guest() { const { error } = await sb.auth.signInAnonymously(); if (error) authMsg(authZh(error.message)); else if (!ls('invite')) setTimeout(() => sheet('join', { code: '' }), 400); },
   zoomBy: b => setZoom(U.d.z * 1.12 ** +b.n), zoomTo(b) { U.d.x = U.d.y = 0; setZoom(+b.n); }, reCrop() { const d = U.d; sheet('crop', { ...d.adj, back: [U.sheet, d] }); drawCrop(); },

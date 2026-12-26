@@ -15,8 +15,14 @@ async function check() {
   const c = await caches.open(APP), a = await fresh(); let diff = false;
   for (const [f, r] of a) { const old = await c.match(f); if (!old || await old.text() !== await r.clone().text()) { diff = true; break; } }
   if (diff) { await save(a); for (const w of await self.clients.matchAll()) w.postMessage('new'); }
+  return diff ? 'new' : 'same';
 }
-self.addEventListener('message', e => { if (e.data === 'check') e.waitUntil(check().catch(() => {})); });
+// 手機裡存的是哪一版：日期是網站發布的時間，代號由所有檔案的內容算出來，內容一樣代號就一樣
+async function ver() {
+  const c = await caches.open(APP), l = await Promise.all(FILES.map(async f => { const r = await c.match(f); if (!r) throw new Error(f); return [Date.parse(r.headers.get('last-modified')) || 0, await r.arrayBuffer()]; }));
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-1', await new Blob(l.map(x => x[1])).arrayBuffer())); return { at: Math.max(...l.map(x => x[0])), code: [h[0], h[1]].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase() };
+}
+self.addEventListener('message', e => { const f = { check, ver }[e.data], say = x => e.ports[0]?.postMessage(x); if (f) e.waitUntil(f().then(say, () => say(null))); });
 // 手機通知：內容由雲端的 push 程式送來。每一則都一定要顯示，不然 iPhone 會取消這支手機的通知
 self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch { /* 內容看不懂就顯示一般文字 */ } e.waitUntil(self.registration.showNotification(d.title || '旅遊記帳', { body: d.body || '打開看看', icon: 'icon-192.png', badge: 'badge.png', tag: d.tag || [d.hash, d.trip].join(':'), renotify: true, data: d })); });
 self.addEventListener('notificationclick', e => {

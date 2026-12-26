@@ -13,4 +13,13 @@ for (const [n, sw] of [['連負責更新的檔案也改了', true], ['只改了�
   await p.sel('#offBar button'); await wait(1500); assert.equal(await isOld(p), false); await wait(4500); assert.equal(await said(p), false, '換好後不再提醒');
 });
 test('第一次打開、或沒有新版時，不會跳提醒', async () => { S.override = {}; const p = await phone('新手機'); await wait(4500); assert.equal(await said(p), false); await p.p.goto(URL_); await wait(4500); assert.equal(await said(p), false); });
+const card = async p => { await p.go('more'); await p.p.waitForFunction(() => /代號/.test(document.querySelector('#ver')?.innerText), { timeout: 8000 }); return p.p.$eval('#ver', e => e.innerText.replace(/\s+/g, ' ')); }, code = t => t.match(/代號 (\w{4})/)?.[1];
+test('「更多」最下面看得到版本日期和代號；兩支手機同一版，代號就一樣', async () => {
+  S.override = {}; S.at = '2026-12-26T14:59:31Z'; const p = await phone('版本甲'), q = await phone('版本乙'), a = await card(p), b = await card(q), at = new Date(S.at); assert.ok(a.includes(`${at.getFullYear()}/${at.getMonth() + 1}/${at.getDate()}`), a); assert.ok(code(a), a); assert.equal(code(a), code(b));
+  assert.equal(await p.p.evaluate(() => document.querySelector('#ver').getBoundingClientRect().top > document.querySelector('#app .li[href="#look"]').getBoundingClientRect().top), true); await p.p.evaluate(() => scrollTo(0, 1e6)); await wait(200); await p.shot('410版本'); assert.ok(await over(p) <= 1);
+});
+test('按檢查更新：已經最新、連不上、有新版，三種都會說清楚；換好後代號跟著變', async () => {
+  old(false); const p = await phone('檢查'), a = code(await card(p)); await p.tap('檢查更新'); await p.see('已經是最新版'); S.down = true; await p.tap('檢查更新'); await p.see('檢查不到'); S.down = false; assert.equal(await isOld(p), true);
+  S.override = {}; await p.tap('檢查更新'); await p.see('有新版本'); await p.p.waitForFunction(() => /有新版本/.test(document.querySelector('#ver').innerText)); assert.doesNotMatch(await p.p.$eval('#ver', e => e.innerText), /代號/, '畫面還是舊的，不能寫成新版的代號'); await p.p.evaluate(() => scrollTo(0, 1e6)); await wait(200); await p.shot('411有新版'); await p.sel('#ver button'); await wait(1500); assert.equal(await isOld(p), false); assert.notEqual(code(await card(p)), a);
+});
 test('整段測試沒有程式錯誤', () => assert.deepEqual(errs, []));
