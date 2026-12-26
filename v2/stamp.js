@@ -1,4 +1,5 @@
 // 集章冊：哪些地方可以蓋章，以及印章圖案。只產生文字（SVG），不碰畫面與網路。
+import { ll, dist } from './geo.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 看地名猜圖案，由上往下找
 const WORDS = [['flag', /道の駅|休息站/], ['spa', /溫泉|温泉|風呂|足湯|砂湯|泡湯/], ['bowl', /麵|らーめん|ラーメン|丼|食堂|燒肉|成吉思汗|餐|咖啡|カフェ|壽司|寿司|居酒屋|亭/], ['fish', /市場|魚|蟹|牡蠣|いか|水族/], ['torii', /神宮|神社|大社|寺/], ['train', /駅|車站|站$|電車|JR/], ['snow', /流冰|流氷|雪|冰/], ['bird', /鶴|鳥|天鵝/], ['paw', /動物|狐|熊|牧場|鹿|貓|狗/],
@@ -26,5 +27,11 @@ export function slots(T) {
   T.days.forEach(day => day.items.forEach(i => { const s = i.spot && T.spots[i.spot]; if (s ? beds.has(i.spot) || SKIP.test(s.name) : !i.must) return; const id = 'stamp:' + (s ? i.spot : i.id); if (seen.has(id)) return; seen.add(id); const n = short(s ? s.name : i.txt); out.push({ id, n, d: day.date, ic: iconOf(s ? s.name : i.txt), k: s ? i.spot : '', got: got.get(id) || null }); }));
   T.stamp.forEach(s => { if (!seen.has(s.id)) out.push({ id: s.id, n: s.n, d: s.d, ic: s.ic, k: '', got: s }); });
   return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+// 到站：人在哪個可以蓋章的地點（p 是人的位置，hid 是今天收起來的）。以最近的地點為準，最近的是飯店就不算到了隔壁的景點；相差 100 公尺內分不清楚，先出還沒蓋的
+export function arrive(T, p, d, hid = []) {
+  if (!p) return null; const far = k => { const q = ll(T.spots[k]); return q ? dist(p, q) : Infinity; }, m = Math.min(...Object.keys(T.spots).map(far)); if (!(m <= 1)) return null;
+  const x = slots(T).filter(s => s.k && far(s.k) <= m + .1 && !(s.got?.d < d) && !hid.includes(s.id)).sort((a, b) => !!a.got - !!b.got || far(a.k) - far(b.k))[0]; if (!x) return null;
+  const on = T.days.find(y => y.date === d)?.items.find(i => i.spot === x.k); return { ...x, item: on || T.days.flatMap(y => y.items).find(i => i.spot === x.k), on: !!on };
 }
 export const progress = T => { const l = slots(T); return { got: l.filter(x => x.got).length, all: l.length }; };

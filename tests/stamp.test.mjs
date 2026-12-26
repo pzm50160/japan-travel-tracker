@@ -13,3 +13,15 @@ test('章的圖案：同一個章每次畫都一樣，不同的章長得不一�
   const a = S.stampSvg({ id: 'stamp:a', n: '小樽運河', d: '2027-02-13', ic: 'ship' }); assert.equal(a, S.stampSvg({ id: 'stamp:a', n: '小樽運河', d: '2027-02-13', ic: 'ship' })); assert.notEqual(a, S.stampSvg({ id: 'stamp:b', n: '小樽運河', d: '2027-02-13', ic: 'ship' })); assert.match(a, /2027\.2\.13/); assert.match(a, /小樽運河/); assert.match(S.stampSvg({ id: 'q', n: '<img onerror=1>', d: '2027-02-13', ic: 'star' }), /&lt;img/); assert.match(S.stampSvg({ id: 'q', n: '很長很長很長很長很長很長的地名', d: '2027-02-13', ic: 'star' }), /…/); assert.ok(S.stampSvg({ id: 'q', n: 'x', d: '2027-02-13', ic: '沒有這個' }).includes('<svg'));
 });
 test('複製旅程時不會把章帶過去', () => { assert.ok(!C.copyDocs(T([doc('stamp:a', 'stamp', { n: 'x', d: '2027-02-11' })]), '2027-03-01', '2027-03-03', true).some(d => d.kind === 'stamp')); });
+// ── 到站小卡 ──
+const AT = [43.9940, 144.2290], near = (km, p = AT) => [p[0] + km / 111.19, p[1]], G = (more = []) => T([doc('spot:a', 'spot', { name: '博物館網走監獄（入口）', ll: AT.join(',') }), doc('spot:h', 'spot', { name: '大飯店', ll: near(3).join(',') }), doc('spot:r', 'spot', { name: '豐田租車 網走店', ll: near(6).join(',') }), doc('spot:b', 'spot', { name: '小樽運河', ll: '43.1990,141.0010' }), ...more]), arr = (t, p, d = '2027-02-11', hid) => { const x = S.arrive(t, p, d, hid); return x && [x.id, x.n, x.item?.id || '']; };
+test('到站：一公里內才算到了，帶出今天在那裡的行程；沒有位置的地點不算', () => { assert.deepEqual(arr(G(), near(.3)), ['stamp:a', '博物館網走監獄', 'i:1']); assert.deepEqual(arr(G(), near(.3), '2027-02-12'), ['stamp:a', '博物館網走監獄', 'i:6'], '同一個景點排了兩天，用今天那一筆'); assert.equal(arr(G(), near(1.2)), null); assert.equal(arr(T(), near(0)), null); assert.equal(arr(G(), null), null); });
+test('到站：離人最近的是飯店或租車店，就不會說到了隔壁的景點', () => { assert.equal(arr(G(), near(3)), null); assert.equal(arr(G(), near(6)), null); assert.equal(arr(G([doc('spot:h', 'spot', { name: '大飯店', ll: near(.6).join(',') })]), near(.5)), null); });
+test('到站：行程臨時對調、比原本的日期早到，也算到了', () => assert.deepEqual(arr(G(), [43.1990, 141.0010]), ['stamp:b', '小樽運河', 'i:7']));
+test('到站：今天蓋的章還在，前幾天蓋過的不再出現；收起來的也不出現', () => {
+  const st = d => G([doc('stamp:a', 'stamp', { n: '博物館網走監獄', d, by: 'm1', ic: 'hall' })]); assert.equal(S.arrive(st('2027-02-12'), AT, '2027-02-12').got.by, 'm1'); assert.equal(arr(st('2027-02-11'), AT, '2027-02-12'), null); assert.equal(arr(G(), AT, '2027-02-11', ['stamp:a']), null);
+});
+test('到站：兩個地點幾乎在一起時，先出還沒蓋的那個；分得開的就用最近的', () => {
+  const two = (km, ...x) => G([doc('spot:c', 'spot', { name: '監獄食堂', ll: near(km).join(',') }), doc('i:8', 'item', { d: '2027-02-11', o: 4, t: '12:00', txt: '吃飯', spot: 'c' }), ...x]), a = doc('stamp:a', 'stamp', { n: '博物館網走監獄', d: '2027-02-11', by: 'm1', ic: 'hall' });
+  assert.equal(arr(two(.05), AT)[0], 'stamp:a'); assert.equal(arr(two(.05, a), AT)[0], 'stamp:c'); assert.equal(arr(two(.8, a), AT)[0], 'stamp:a');
+});
