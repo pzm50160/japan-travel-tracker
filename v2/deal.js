@@ -18,7 +18,7 @@ export const RULES = {
 };
 export const HAND = 13, handOf = ru => +ru?.hand || HAND;   // 大老二一個人拿幾張。三個人把牌全部發完是 17 張
 export const rules = (m, ru = {}) => (RULES[m] || []).map(r => { const n = r.n && (parseInt(ru?.[r.k + 'N']) || r.n); return { ...r, n, t: r.t || `${n} ${r.u}`, v: +(ru?.[r.k] ?? r.d) }; });
-export const ruleText = (m, ru) => rules(m, ru).filter(r => r.v > 1 || r.k === 'cov' && r.v > 0).map(r => r.t + (r.k === 'cov' ? '算贏' : '') + (r.v > 1 ? ` ${r.v} 倍` : '')).join('、');
+export const ruleText = (m, ru) => rules(m, ru).filter(r => r.v > 1 || r.k === 'cov' && r.v > 0).map(r => r.t + (r.k === 'cov' ? '算贏' : '') + (r.v > 1 ? `：${r.v} 倍` : '')).join('、');
 export const redSum = n => n === 4 ? 280 : 210;   // 撿紅點的總點數：紅牌 210；四個人玩時黑桃 A 算 30、梅花 A 算 40
 // 算一局的分數。bad：不能存；warn：看起來怪怪的，但各家規則不同，還是可以存；why：有加倍的人怎麼算出來的；tie：同分要選誰贏
 export function score(m, ids, c, { win, f = {}, ru } = {}) {
