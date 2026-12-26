@@ -85,7 +85,7 @@ test('行程：新增、改時間會重排、刪除、修改旅程日期不弄�
   await A.p.$eval('[aria-label$="修改 早起看海"]', e => e.click()); await wait(150); await A.tap('刪除'); await A.see('已刪除'); assert.doesNotMatch(await A.app(), /早起看海/); await A.go('info'); await A.tap('修改旅程'); await A.fill('end', '2027-02-10'); await A.ok('還有行程'); await A.sel('[data-a=close]');
 });
 test('旅伴用邀請碼免註冊加入：可記帳、即時同步，不能改旅程設定', async () => {
-  G = await P.open('乙', B, URL_); await G.see('免註冊'); await G.tap('免註冊，用邀請碼加入'); await G.see('邀請碼'); await wait(300); await G.fill('code', 'xxxxxx'); await G.ok('找不到這個邀請碼'); await G.fill('code', 'old123'); await G.ok('你是哪一位'); await G.shot('27加入'); await G.tap('小波'); await G.ok('已加入'); assert.match(await G.text(), /大阪舊旅程|今天花費/);
+  G = await P.open('乙', B, URL_); await G.see('免註冊'); await G.tap('免註冊，用邀請碼加入'); await G.p.waitForSelector('dialog[open] [data-f=code]'); await wait(300); await G.fill('code', 'xxxxxx'); await G.ok('找不到這個邀請碼'); await G.fill('code', 'old123'); await G.ok('你是哪一位'); await G.shot('27加入'); await G.tap('小波'); await G.ok('已加入'); assert.match(await G.text(), /大阪舊旅程|今天花費/);
   await G.tap('記帳'); await G.fill('amt', 640); await G.fill('name', '小波買的'); await G.ok('已儲存'); await G.synced(); assert.equal((await rows(`select created_by from expenses where name='小波買的'`))[0].created_by, 'm2'); await G.go('info'); assert.doesNotMatch(await G.app(), /修改旅程|封存旅程/); await G.go('trips'); assert.doesNotMatch(await G.app(), /建立新旅程/);
   await A.go('trips'); await A.tap('大阪舊旅程', '.tr'); await A.go('money'); await A.see('小波買的');
 });

@@ -25,14 +25,15 @@ export class P {   // 一個使用者的手機
   async fill(f, v) { const ok = await this.p.evaluate((f, v) => { const e = document.querySelector(`[data-f="${f}"]`); if (!e) return false; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); return true; }, f, String(v)); if (!ok) throw new Error('找不到欄位 ' + f + '：' + (await this.text()).slice(0, 300)); }
   async ok(msg) { await this.sel('.foot .main'); if (msg) await this.see(msg); await wait(150); }
   async go(h) { await this.p.evaluate(h => { location.hash = ''; location.hash = h; }, h); await wait(250); }
-  async synced() { await this.p.waitForFunction(() => document.querySelector('#net').innerText.includes('已同步'), { timeout: 8000 }); }
+  // 剛按下儲存的那一瞬間還會顯示「已同步」，要連續 0.3 秒都是才算
+  async synced() { await this.p.evaluate(() => { window.okAt = 0; }); await this.p.waitForFunction(() => { if (!document.querySelector('#net').innerText.includes('已同步')) { window.okAt = 0; return false; } window.okAt ||= performance.now(); return performance.now() - window.okAt > 300; }, { timeout: 8000 }); }
   async sync() { await this.sel('#net'); await this.tap('現在同步'); await this.synced(); await wait(150); }
   async file(s, f) { const h = await this.p.$(s); await h.uploadFile(f); await wait(900); }
   async shot(n) { if (SHOT) await this.p.screenshot({ path: path.join(SHOT, n + '.png') }); }
-  async login(e) { await this.see('登入'); await this.p.type('#a-email', e); await this.p.type('#a-pw', 'test1234'); await this.sel('#authForm .main'); await this.see('我的旅程'); }
+  async login(e) { await this.see('登入'); await this.p.type('#a-email', e); await this.p.type('#a-pw', 'test1234'); await this.sel('#authForm .main'); await this.see('我的旅程'); await this.p.waitForFunction(() => !document.querySelector('#app').innerText.includes('載入中'), { timeout: 15000 }); }
 }
 // 常用的整套操作
-export const PAGES = ['today', 'plan', 'money', 'more', 'todo', 'pack', 'phrases', 'sos', 'local', 'game', 'info', 'trips', 'find', 'wish', 'conv', 'ticket', 'memoir', 'look', 'now', 'backup', 'drive', 'wild'];
+export const PAGES = ['today', 'plan', 'money', 'more', 'todo', 'pack', 'phrases', 'sos', 'local', 'game', 'info', 'trips', 'find', 'wish', 'conv', 'ticket', 'memoir', 'look', 'now', 'backup', 'drive', 'wild', 'tax'];
 export const over = p => p.p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, (d => d ? d.scrollWidth - d.clientWidth : 0)(document.querySelector('dialog[open]'))));
 export const trip = async (p, name, cur, o = {}) => { await p.go('trips'); await p.tap('建立新旅程'); await p.fill('name', name); await p.fill('start', o.s || local(new Date())); await p.fill('end', o.e || addDay(local(new Date()), 2)); await p.fill('me', o.me || '阿明'); if (cur) await p.tap(cur, '[data-k=cur]'); await p.ok('旅程已建立'); await p.synced(); };
 export const rec = async (p, amt, name, more) => { await p.tap('記帳', 'nav button'); await p.fill('amt', amt); await p.fill('name', name); await more?.(); await p.ok('已儲存'); };

@@ -163,8 +163,8 @@ const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== 
 const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x);
 const same = (a, b) => canon(a) === canon(b);
 const clone = v => structuredClone(v);
-export const LISTS = ['flights', 'hotels', 'jp', 'sos', 'local', 'packx', 'wish', 'vote', 'diary', 'wx', 'stamp', 'cam', 'cap', 'bet', 'pick', 'quest', 'snap', 'luck', 'sky', 'poll', 'wild'];   // 單純的清單，種類名稱就是欄位名稱
-const KIND = { flights: 'flight', hotels: 'hotel', jp: 'jp', sos: 'sos', local: 'local', packx: 'packx', wish: 'wish', vote: 'vote', diary: 'diary', wx: 'wx', stamp: 'stamp', cam: 'cam', cap: 'cap', bet: 'bet', pick: 'pick', quest: 'quest', snap: 'snap', luck: 'luck', sky: 'sky', poll: 'poll', wild: 'wild' };   // wish 想去、vote 投票、diary 日記、wx 天氣地點、stamp 集章、cam 現場畫面、cap 給未來的信、bet 打賭題目、pick 押了哪個、quest 祕密任務、snap 同一刻的照片、luck 搖過的運勢、sky 那天的實際天氣、poll 排進行程時的投票結果、wild 遇到的動物（sp 哪一種）
+export const LISTS = ['flights', 'hotels', 'jp', 'sos', 'local', 'packx', 'wish', 'vote', 'diary', 'wx', 'stamp', 'cam', 'cap', 'bet', 'pick', 'quest', 'snap', 'luck', 'sky', 'poll', 'wild', 'tax'];   // 單純的清單，種類名稱就是欄位名稱
+const KIND = { flights: 'flight', hotels: 'hotel', jp: 'jp', sos: 'sos', local: 'local', packx: 'packx', wish: 'wish', vote: 'vote', diary: 'diary', wx: 'wx', stamp: 'stamp', cam: 'cam', cap: 'cap', bet: 'bet', pick: 'pick', quest: 'quest', snap: 'snap', luck: 'luck', sky: 'sky', poll: 'poll', wild: 'wild', tax: 'tax' };   // wish 想去、vote 投票、diary 日記、wx 天氣地點、stamp 集章、cam 現場畫面、cap 給未來的信、bet 打賭題目、pick 押了哪個、quest 祕密任務、snap 同一刻的照片、luck 搖過的運勢、sky 那天的實際天氣、poll 排進行程時的投票結果、wild 遇到的動物（sp 哪一種）、tax 要退稅的收據
 // 行前：出發日前幾天內的安排（例如前一晚的機場接送）。照樣顯示，但不編第幾天、不算在天數裡
 export const PRE = 3;
 export const nDays = T => T.days.filter(d => !d.pre).length, firstDay = T => T.days.find(d => !d.pre);
@@ -257,7 +257,7 @@ export function invert(b, ops) {
 export const stayOf = (T, date) => T.hotels.find(h => h.from && h.from <= date && date < addDay(h.from, +h.n || 1));
 // 複製旅程／行程檔：日期整批平移，不帶帳目、還款、牌局、航班、行李勾選
 export function copyDocs(src, start, end, keepFlights) {
-  const by = diffDay(src.start, start), out = [], skip = ['settle', 'game', 'round', 'pack', 'vote', 'diary', 'stamp', 'cap', 'bet', 'pick', 'quest', 'snap', 'luck', 'sky', 'poll', 'wild', ...(keepFlights ? [] : ['flight'])];
+  const by = diffDay(src.start, start), out = [], skip = ['settle', 'game', 'round', 'pack', 'vote', 'diary', 'stamp', 'cap', 'bet', 'pick', 'quest', 'snap', 'luck', 'sky', 'poll', 'wild', 'tax', ...(keepFlights ? [] : ['flight'])];
   for (const [k, r] of flat(clone(src))) {
     if (!k.startsWith('doc|') || skip.includes(r.kind)) continue;
     let id = k.slice(4); const data = clone(r.data), mv = f => { data[f] = addDay(data[f], by); return data[f] <= end; };
