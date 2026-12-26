@@ -441,8 +441,8 @@ const own = (t, k, def) => { if (!t[k].length) t[k] = def.map((x, i) => ({ ...x,
 /* ── 照片 ── */
 async function shrink(file, w, h, q) {   // 縮小再存：上傳快、省空間，解析度仍夠看清收據
   const b = await createImageBitmap(file, { imageOrientation: 'from-image' }), s = Math.min(1, w / b.width, h / b.height), c = document.createElement('canvas');
-  c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close?.();
-  return new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('照片轉檔失敗')), 'image/jpeg', q));
+  c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d', { willReadFrequently: true }).drawImage(b, 0, 0, c.width, c.height); b.close?.();   // 不經過顯示卡，連續縮幾百張時記憶體才不會一直堆高
+  return new Promise((ok, no) => c.toBlob(x => { c.width = c.height = 0; x ? ok(x) : no(new Error('照片轉檔失敗')); }, 'image/jpeg', q));
 }
 async function keepPhoto(blob, folder) { const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`, url = photoUrl(path); await store.put('p:' + path, blob); LOCAL.set(url, URL.createObjectURL(blob)); return { url, send: () => sync.push([{ t: 'photo', a: 'up', id: path }]) }; }
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
@@ -896,6 +896,7 @@ Object.assign(SH, {
   memo: d => ['回憶文字', '<p class="soft" style="margin-bottom:8px">開頭打「## 」是標題，用 ** 包起來是粗體。</p>' + area('內容', 'txt', d.txt, 'style="min-height:300px"'), '儲存'],
   mail: d => ['寄 Email', field('寄給誰（多位用逗號隔開）', 'to', d.to, 'text', 'inputmode="email" autocapitalize="off"') + field('寄件人名稱', 'from', d.from), '打開信箱 App'],
   ai: d => ['AI 素材', `<p class="soft" style="margin-bottom:10px">複製後貼給 ChatGPT、Claude 或 Gemini，寫好再貼回「回憶文字」。內容包含旅伴名字、花費和照片連結。</p><div class="row" style="margin-bottom:12px"><button type="button" class="btn y" data-a="aiCopy">複製全部</button><button type="button" class="btn" data-a="aiSave">下載文字檔</button></div><textarea readonly rows="12" style="width:100%;border:var(--thin);border-radius:12px;padding:10px;background:var(--card);font-size:14px">${esc(d.txt)}</textarea>`],
+  pdf: d => ['存成 PDF', d.ready ? `<p>${d.miss ? `有 ${d.miss} 張照片讀不到，沒有放進去${d.all > d.miss ? `，其他 ${d.all - d.miss} 張都好了` : ''}。網路好的時候可以關掉再做一次。` : `${d.all} 張照片都放好了。`}</p><button type="button" class="btn main wide" data-a="pdfGo" style="margin-top:14px">打開列印畫面</button>` : `<div class="show"><p id="pdfMsg">${pdfMsg(d)}</p><p class="soft" style="margin-top:8px">照片多的時候要等一下，先不要關掉</p></div>`],
   poster: d => ['旅程海報', d.url ? `<img class="full" src="${esc(d.url)}" alt="旅程海報"><div class="row" style="margin-top:14px"><button type="button" class="btn y" data-a="posterSave">下載圖片</button>${d.share ? '<button type="button" class="btn" data-a="posterShare">分享</button>' : ''}</div>` : '<div class="show"><p>製作中</p></div>']
 });
 Object.assign(SV, {
@@ -1273,10 +1274,23 @@ async function drawPoster() {
   return new Promise(ok => c.toBlob(ok, 'image/png'));
 }
 const printMemoir = () => printHtml(X.memoirHtml({ ...T(), diary: diaryOf(T()) }, img, bookNow()), ' 回憶錄');
+// 照片先縮成列印夠用的大小，一次四張，全部放好才列印；幾百張一起載入會漏掉，手機記憶體也不夠
+const picOf = async u => { const r = /^http/.test(u) && await caches.match(u).catch(() => null) || await fetch(u, { signal: AbortSignal.timeout?.(30000) }); if (!r.ok) throw new Error('讀不到照片'); return r.blob(); };
+let pdfPics = [];
 async function printHtml(html, tail) {   // 放進隔離的區塊再列印，手機和電腦的列印畫面都能存成 PDF，中文不會變空白
-  const d = new DOMParser().parseFromString(html, 'text/html'), h = $('#print'), r = h.shadowRoot || h.attachShadow({ mode: 'open' }); r.innerHTML = `<style>${d.querySelector('style').textContent.replace('body{', ':host{')}</style>${d.body.innerHTML}`;
-  await Promise.race([Promise.all([...r.querySelectorAll('img')].map(i => i.decode().catch(() => i.remove()))), new Promise(k => setTimeout(k, 8000))]); const old = document.title; document.title = cleanName(T().name) + tail; window.print(); setTimeout(() => { document.title = old; }, 1000);
+  const doc = new DOMParser().parseFromString(html, 'text/html'), pics = [...doc.querySelectorAll('img')].filter(i => /^(https?|blob):/.test(i.src)), d = { all: pics.length, n: 0, miss: 0, tail }, t0 = Date.now(), off = () => pics.length && (U.d !== d || !dlg.open); let i = 0;
+  pdfPics.splice(0).forEach(u => URL.revokeObjectURL(u)); if (pics.length) sheet('pdf', d);
+  await Promise.all(Array.from({ length: 4 }, async () => { while (i < pics.length && !off()) {
+    const e = pics[i++], w = e.closest('.ph') ? 800 : 1400, one = async () => shrink(await picOf(e.src), w, w, .8);
+    try { const u = URL.createObjectURL(await one().catch(one)); pdfPics.push(u); e.src = u; } catch { e.remove(); d.miss++; }
+    d.n++; const m = $('#pdfMsg'); if (m && U.d === d) m.textContent = pdfMsg(d);
+  } })); if (off()) return;
+  const h = $('#print'), r = h.shadowRoot || h.attachShadow({ mode: 'open' }); r.innerHTML = `<style>${doc.querySelector('style').textContent.replace('body{', ':host{')}</style>${doc.body.innerHTML}`;
+  await Promise.all([...r.querySelectorAll('img')].map(e => e.complete || new Promise(k => { e.onload = e.onerror = k; }))); if (off()) return;
+  // 等太久才自己跳出列印畫面，手機可能會擋；讀不到照片時也要先講，所以讓人自己按
+  if (d.miss || Date.now() - t0 > 4000) { d.ready = true; return sheet(); } if (pics.length) close(); openPrint(tail);
 }
+const pdfMsg = d => `正在放進照片 ${d.n} / ${d.all}`, openPrint = tail => { const old = document.title; document.title = cleanName(T().name) + tail; window.print(); setTimeout(() => { document.title = old; }, 1000); };
 Object.assign(A, {
   go(b) { location.hash = b.v; }, goDay(b) { U.plan = 'days'; U.day = b.v; location.hash = 'plan'; }, spotShow: b => sheet('spot', { k: b.k }),
   op(b) { const d = U.d, s = String(d.amt).trim(); if (!s) return fail('先填金額'); if (b.v === 'neg') { const v = X.calc(s); if (!v) return fail('先填金額'); d.amt = String(-v); } else d.amt = s.replace(/[+\-*/]$/, '') + b.v; sheet(); const i = $('#f-amt'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); },
@@ -1296,7 +1310,7 @@ Object.assign(A, {
   async tkDel(b) { const v = await store.get(b.id); await store.del(b.id); await loadTickets(); toast('已刪除', async () => { await store.put(b.id, v); await loadTickets(); }); },
   diary: b => sheet('diary', { d: C.nearDay(T(), today()), txt: '', ph: [], blobs: [], ...structuredClone(T().diary.find(x => x.id === b.id) || {}) }), diaryX(b) { const d = U.d, i = +b.i; i < d.ph.length ? d.ph.splice(i, 1) : d.blobs.splice(i - d.ph.length, 1); sheet(); },
   memo: () => sheet('memo', { txt: T().memoir }), mail: () => sheet('mail', { to: '', from: M(me()).n }), ai: () => sheet('ai', { txt: X.aiText(T(), bookNow()) }), aiCopy: () => A.copy({ v: U.d.txt, m: '已複製，貼給 AI 就可以了' }), aiSave: () => download(T().name + ' AI 素材.txt', '\uFEFF' + U.d.txt, 'text/plain;charset=utf-8'),
-  html: () => download(T().name + ' 回憶錄.html', X.memoirHtml({ ...T(), diary: diaryOf(T()) }, undefined, bookNow()), 'text/html;charset=utf-8'), pdf: printMemoir,
+  html: () => download(T().name + ' 回憶錄.html', X.memoirHtml({ ...T(), diary: diaryOf(T()) }, undefined, bookNow()), 'text/html;charset=utf-8'), pdf: printMemoir, pdfGo: () => openPrint(U.d.tail),
   async poster() { sheet('poster'); const d = U.d; d.blob = await drawPoster(); d.file = new File([d.blob], cleanName(T().name) + ' 海報.png', { type: 'image/png' }); d.share = !!navigator.canShare?.({ files: [d.file] }); d.url = URL.createObjectURL(d.blob); if (U.d === d && dlg.open) sheet(); },
   posterSave: () => download(U.d.file.name, U.d.blob), posterShare: () => navigator.share({ files: [U.d.file] }).catch(() => {})
 });

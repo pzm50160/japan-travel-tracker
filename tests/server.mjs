@@ -66,6 +66,7 @@ export async function start(port, opt) {
       const pre = '/storage/v1/object/';
       if (p.startsWith(pre)) {
         const f = p.slice(pre.length).replace(/^public\//, '');
+        if (['GET', 'HEAD'].includes(req.method)) await st.pic?.(f);
         if (['GET', 'HEAD'].includes(req.method)) return files.has(f) ? send(200, files.get(f), { 'content-type': 'image/jpeg' }) : send(404, { message: 'not found' });
         const i = buf.indexOf(Buffer.from([0xff, 0xd8])); files.set(f, i > 0 ? buf.subarray(i, buf.lastIndexOf('\r\n--')) : buf); return send(200, { Key: f, Id: '1' });
       }
