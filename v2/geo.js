@@ -16,6 +16,16 @@ export function choose(res, anchor, max = 120) {   // max：離當天其他行�
   const a = (res || []).map(r => [+r.lat, +r.lon]).filter(p => p.every(isFinite)); if (!a.length) return null; if (!anchor) return a[0];
   const b = a.sort((x, y) => dist(x, anchor) - dist(y, anchor))[0]; return dist(b, anchor) <= max ? b : null;
 }
+// 打地名查到的結果，整理成給人挑的清單：名稱、從大到小的地址、位置。同名又在 2 公里內的（車站的出口、站牌）只留第一筆
+export function found(res) {
+  const out = []; for (const r of res || []) {
+    const p = [+r.lat, +r.lon], s = String(r.display_name || '').split(', ').map(x => x.split('/').pop()), n = r.name || s[0]; if (!n || !p.every(isFinite)) continue; const k = n.replace(/\s*[（(].*$/, '') || n; if (out.some(x => x.k === k && dist(x.p, p) < 2)) continue;
+    const a = s.slice(1, -1); if (/^[\d-]{3,8}$/.test(a.at(-1))) a.pop(); const b = a.filter(x => !/(地方|振[兴興]局|次分區)$/.test(x)); out.push({ k, n, a: /[\u3040-\u9fff]/.test(b.join('')) ? b.reverse().join('') : b.join(', '), p });
+  }
+  return out.slice(0, 6).map(({ n, a, p }) => ({ n, a, p }));
+}
+// 查到的跟打的字有沒有連續兩個字一樣；查詢服務找不到時，有時會回一堆無關的地方
+export function alike(q, l) { const s = v => v.replace(/台/g, '臺'), k = s(q).match(/[\u3040-\u9fff]+/g)?.flatMap(w => Array.from({ length: w.length - 1 }, (_, i) => w.slice(i, i + 2))) || []; return !k.length || l.some(x => k.some(w => s(x.n + ' ' + x.a).includes(w))); }
 const used = T => { const r = new Map(); T.days.forEach((d, i) => { d.items.forEach(x => { if (x.spot && T.spots[x.spot] && !r.has(x.spot)) r.set(x.spot, i); }); const h = stayOf(T, d.date); if (h?.spot && T.spots[h.spot] && !r.has(h.spot)) r.set(h.spot, i); }); return r; };
 export const missing = T => [...used(T)].filter(([k]) => !ll(T.spots[k])).map(([k, i]) => ({ k, day: i, area: T.days[i].area || '' }));
 // 這個地點大概在哪：同一天已經有位置的地點取平均，沒有就用那個地區的天氣地點，再沒有就看前後一天

@@ -335,7 +335,7 @@ function render(top) {
   document.body.classList.toggle('nonav', !has());
   const html = V[v](), f = document.activeElement?.id;
   if (html !== lastHtml || top) {
-    if (f === 'q' && v === 'money' && !top) $('#list').innerHTML = expList(); else if (['tq', 'fq', 'cA', 'cB'].includes(f) && !top) { /* 正在打字，不要搶焦點 */ } else { move(v); $('#app').innerHTML = html; keepMoving(); rollNums(); }
+    if (f === 'q' && v === 'money' && !top) $('#list').innerHTML = expList(); else if (['tq', 'fq', 'cA', 'cB', 'pq'].includes(f) && !top) { /* 正在打字，不要搶焦點 */ } else { move(v); $('#app').innerHTML = html; keepMoving(); rollNums(); }
     lastHtml = html; const s = $('.days'), b = s?.querySelector('[aria-pressed=true]'); if (b) s.scrollLeft = b.offsetLeft - s.offsetLeft - 90;
   }
   if (v === 'now') loadNow(); if (v === 'now' || v === 'today') checkCams(); if (v === 'now' || v === 'today') loadWarn(); if (v === 'backup') loadBackup(); if (v === 'push' || v === 'today') loadPush(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
@@ -636,7 +636,7 @@ function saveOrder(ids, id) {   // 用同一天的前後鄰居，換算成「那
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if (b.disabled) return; e.preventDefault(); if (!dlg.open) document.activeElement?.blur(); A[b.dataset.a]({ ...b.dataset }); } else if (e.target === dlg && !['exp', 'scan', 'newTrip', 'item', 'crop'].includes(U.sheet)) close(); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-a]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('submit', async e => {
-  e.preventDefault(); if (e.target.id === 'authForm') return login(); if (e.target.id !== 'form' || U.busy) return;
+  e.preventDefault(); if (e.target.id === 'authForm') return login(); if (e.target.id === 'pinForm') return pinFind(); if (e.target.id !== 'form' || U.busy) return;
   const k = U.sheet, b = e.target.querySelector('.foot .main'); U.busy = true; U.seen = SEEN.get(U.d); if (b) b.disabled = true; $('#err').innerHTML = '';
   try { const r = await SV[k]?.(U.d); if (r) { if (dlg.open && U.sheet === k) close(); render(); } } catch (x) { fail('沒有完成：' + authZh(zh(x.message))); } finally { U.busy = false; U.seen = null; if (b?.isConnected) b.disabled = false; }
 });
@@ -649,7 +649,7 @@ async function login() {
   } catch (x) { authMsg(authZh(x.message)); } if (b.isConnected) b.disabled = false;
 }
 document.addEventListener('input', e => {
-  const t = e.target; if (t.id === 'q') { U.q = t.value; $('#list').innerHTML = expList(); return; } if (t.id === 'tq') { U.tq = t.value; const x = document.createElement('div'); x.innerHTML = V.trips(); $('#tl').innerHTML = x.querySelector('#tl').innerHTML; return; } if (t.id === 'fq') { U.fq = t.value; $('#fl').innerHTML = findList(); return; } if (t.id === 'cA' || t.id === 'cB') { const v = X.calc(t.value), r = T().rate, o = $(t.id === 'cA' ? '#cB' : '#cA'); o.value = v == null ? '' : t.id === 'cA' ? Math.round(v * r) : +(v / r).toFixed(['JPY', 'KRW'].includes(T().cur) ? 0 : 2); return; } if (t.id === 'zoom') return setZoom(+t.value);
+  const t = e.target; if (t.id === 'pq') { U.pq = t.value; return; } if (t.id === 'q') { U.q = t.value; $('#list').innerHTML = expList(); return; } if (t.id === 'tq') { U.tq = t.value; const x = document.createElement('div'); x.innerHTML = V.trips(); $('#tl').innerHTML = x.querySelector('#tl').innerHTML; return; } if (t.id === 'fq') { U.fq = t.value; $('#fl').innerHTML = findList(); return; } if (t.id === 'cA' || t.id === 'cB') { const v = X.calc(t.value), r = T().rate, o = $(t.id === 'cA' ? '#cB' : '#cA'); o.value = v == null ? '' : t.id === 'cA' ? Math.round(v * r) : +(v / r).toFixed(['JPY', 'KRW'].includes(T().cur) ? 0 : 2); return; } if (t.id === 'zoom') return setZoom(+t.value);
   if (!t.dataset.f) return; $('#err').innerHTML = ''; const f = t.dataset.f, i = f.indexOf('.'), o = U.sheet === 'scan' ? U.d.r : U.d; if (i > 0) (o[f.slice(0, i)] ??= {})[f.slice(i + 1)] = t.value; else o[f] = t.value;
   if (U.sheet === 'round') { const n = winSum(U.d), w = U.d.win && document.getElementById('f-s-' + U.d.win); if (w) w.value = U.d.s[U.d.win]; $('#gsum').className = n ? 'neg' : 'pos'; $('#gsum').textContent = sumTxt(n); }
   if (U.sheet === 'say') { if (f === 'txt') hear(); $('#saySum').innerHTML = saySum(); } if (U.sheet === 'exp') { $('#conv').textContent = conv(U.d); if ($('#cst')) $('#cst').textContent = customHint(U.d); } if (f === 'total') $('#scanSum').textContent = CUR[T().cur][1] + C.receiptTotal({ ...o, total: +o.total }).toLocaleString();
@@ -1262,7 +1262,7 @@ V.map = () => {
   if (!all.length && !miss.length) return back('旅程地圖') + '<div class="empty"><p>行程裡還沒有地點。在行程裡填「地點、導航與電話」，這裡就會標出來</p><a class="btn y" href="#plan">去看行程</a></div>';
   const chip = (v, a, b, c) => `<button data-a="ui" data-k="mday" data-v="${v}" aria-pressed="${String(U.mday) === String(v)}" style="border-bottom-color:${c}"><b>${a}</b>${b}</button>`;
   return back('旅程地圖') + `${all.length > 1 ? `<div class="days">${chip('', '全部', all.filter(i => !t.days[i].pre).length + ' 天', 'var(--ink)')}${all.map(i => chip(i, md(t.days[i].date), C.dayNo(t, t.days[i]), DAYC[i % DAYC.length])).join('')}</div>` : ''}
-    ${U.pin ? `<p class="err" style="background:var(--yellow-l)">點一下地圖，標出「${esc(t.spots[U.pin]?.name)}」在哪裡　<button class="btn sm" data-a="pinOff">取消</button></p>` : ''}
+    ${U.pin ? pinBox(t) : ''}
     <div class="mapbox card"><div id="mapSlot"></div>${playing ? `<div class="mapcap"><p>${C.dayNo(t, t.days[playing.s.day])}・${md(playing.s.date)}${playing.s.t ? '　' + esc(playing.s.t) : ''}</p><b>${esc(playing.s.stay ? '回住宿休息' : playing.s.txt)}</b><small>${esc(playing.s.name)}</small><div class="row"><button class="btn sm y" data-a="mapPause">${playing.pause ? '繼續' : '暫停'}</button><button class="btn sm" data-a="mapStop">停止</button></div></div>` : ''}</div>
     <div class="row" style="margin:14px 0">${s.length > 1 && !playing ? `<button class="btn main" data-a="mapPlay" style="flex:1">▶ 播放${U.mday === '' ? '整趟旅程' : '這一天'}</button>` : ''}<button class="btn" data-a="here" style="min-height:52px">我的位置</button></div>
     ${miss.length ? `<section class="card pad" style="background:var(--yellow-l)">${g?.on ? `<p>正在找位置，已查 ${g.i} / ${g.n} 個</p><div class="prog"><i style="width:${g.i / g.n * 100}%"></i></div>${g.stop ? '<p class="soft">正在停止</p>' : '<button class="btn sm" data-a="geoStop">先停在這裡</button>'}` : `<p>還有 ${miss.length} 個地點不知道在地圖的哪裡${g ? `（剛才找到 ${g.hit} 個）` : ''}</p>${ro() ? '' : `<button class="btn y" data-a="geoAll" style="margin:8px 0">自動找位置</button><p class="soft">查不到的可以按「標位置」，再點地圖。標好後大家都看得到。自動找會把地點名稱送到 OpenStreetMap 查詢。</p>${miss.slice(0, 30).map(m => `<div class="li"><div class="g">${esc(t.spots[m.k].name)}<small>${md(t.days[m.day].date)}${m.area ? '・' + esc(m.area) : ''}</small></div><button class="btn sm" data-a="pinSet" data-k="${esc(m.k)}">標位置</button></div>`).join('')}`}`}</section>` : ''}
@@ -1274,13 +1274,24 @@ async function showMap() {
   if (fresh) try { map = await openMap(mapEl, { tile: EXT.tile, esc, onPin: k => U.pin ? 0 : sheet('spot', { k }), onTap: pinAt }); } catch { mapEl.remove(); mapEl = null; if ($('#mapSlot')) $('#mapSlot').innerHTML = '<p class="pad">地圖現在載入不了，請連上網路後再打開一次</p>'; return; }
   if (!map || view() !== 'map') return; const t = T(), key = t.id + '|' + U.mday; map.resize(); map.draw(mapStops(t)); if (focus) { const p = G2.ll(t.spots[focus]); focus = null; if (p) { mapEl.dataset.key = key; map.look(p); return; } } if (mapEl.dataset.key !== key && !playing) { mapEl.dataset.key = key; map.fit(); }
 }
-async function pinAt(p) {
-  const k = U.pin; if (!k) return; U.pin = null; await act(t => { if (!t.spots[k]) return false; Object.assign(t.spots[k], { ll: G2.llText(p), llm: '1' }); }, '位置已標好'); render();
+// 標位置時打地名找：按了搜尋才查，不邊打邊查（查詢服務的規定）
+const pinBox = t => { const f = U.pf; return `<section class="card pad" style="background:var(--yellow-l);margin-bottom:14px"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><p style="flex:1;overflow-wrap:anywhere">「${esc(t.spots[U.pin]?.name)}」在哪裡？打地名找，或點一下地圖</p><button class="btn sm" data-a="pinOff">取消</button></div><form id="pinForm" class="row" style="flex-wrap:nowrap;margin:10px 0 6px"><input type="search" id="pq" style="flex:1;min-width:0" value="${esc(U.pq || '')}" placeholder="例：車站、學校、景點" aria-label="地名" enterkeyhint="search" autocomplete="off"><button class="btn y">搜尋</button></form>
+  ${!f ? '' : f.on ? '<p>正在找</p>' : f.bad ? '<p>地點查詢服務現在沒有回應，請晚點再試，或直接點地圖</p>' : !f.l.length ? `<p>找不到「${esc(f.q)}」。換個說法，或找附近的車站、學校，也可以直接點地圖</p>` : `${f.as !== f.q ? `<p>找不到完全一樣的，先列出「${esc(f.as)}」</p>` : ''}${G2.alike(f.q, f.l) ? '' : '<p>名稱對不上，下面這些可能不是你要的，請看清楚地址</p>'}${f.l.map((x, i) => `<button class="li" data-a="pinPick" data-i="${i}"><div class="g">${esc(x.n)}<small>${esc(x.a)}</small></div><span class="btn sm">選這個</span></button>`).join('')}`}<p class="soft">打的字會送到 OpenStreetMap 查詢</p></section>`; };
+async function pinFind() {
+  const q = (U.pq || '').trim(); if (!q) return toast('先打地名'); if (!navigator.onLine) return toast('找地名需要網路，也可以直接點地圖'); if (U.geo?.on) return toast('正在自動找位置，等它找完再試');
+  const f = U.pf = { q, as: q, on: true, l: [] }; $('#pq')?.blur(); render();
+  try { for (const w of [q, ...G2.queries({ addr: q })]) { if (f.l.length || w === f.last) continue; f.last = w; const r = await geoAsk(w, T().cur, 15); if (U.pf !== f) return; f.l = G2.found(r); f.as = w; } } catch { f.bad = true; }
+  f.on = false; if (U.pf === f && view() === 'map') render();
 }
-// 一個一個查，每次間隔依服務規定；全部查完（或按停）才一次存進去
+async function pinAt(p) {
+  const k = U.pin; if (!k) return; U.pin = U.pf = null; U.pq = ''; await act(t => { if (!t.spots[k]) return false; Object.assign(t.spots[k], { ll: G2.llText(p), llm: '1' }); }, '位置已標好'); render();
+}
+let geoLast = 0;   // 每次查詢的間隔依服務規定
+async function geoAsk(q, cur, limit = 5) { const cc = COUNTRY[cur] ? { countrycodes: [...new Set([COUNTRY[cur], COUNTRY.TWD])].join() } : {}, w = geoLast + EXT.gap - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); geoLast = Date.now(); const r = await getJson(EXT.geo + '?' + new URLSearchParams({ q, format: 'jsonv2', limit, 'accept-language': 'zh-TW', ...cc })); if (!Array.isArray(r)) throw new Error('看不懂的回應'); return r; }
+// 一個一個查；全部查完（或按停）才一次存進去
 async function geoAll() {
-  if (!navigator.onLine) return toast('自動找位置需要網路'); const id = sync.id, miss = G2.missing(T()), g = U.geo = { on: true, i: 0, n: miss.length, hit: 0 }, t = structuredClone(T()), cc = COUNTRY[t.cur] ? { countrycodes: [...new Set([COUNTRY[t.cur], COUNTRY.TWD])].join() } : {}, areas = {}, got = {}; let bad = 0, last = 0, fine = 0;
-  const ask = async q => { const w = last + EXT.gap - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); try { const r = await getJson(EXT.geo + '?' + new URLSearchParams({ q, format: 'jsonv2', limit: 5, 'accept-language': 'zh-TW', ...cc })); if (!Array.isArray(r)) throw new Error('看不懂的回應'); bad = 0; fine++; return r; } catch { bad++; return []; } };
+  if (!navigator.onLine) return toast('自動找位置需要網路'); const id = sync.id, miss = G2.missing(T()), g = U.geo = { on: true, i: 0, n: miss.length, hit: 0 }, t = structuredClone(T()), areas = {}, got = {}; let bad = 0, fine = 0;
+  const ask = async q => { try { const r = await geoAsk(q, t.cur); bad = 0; fine++; return r; } catch { bad++; return []; } };
   const live = () => !g.stop && U.geo === g && sync?.id === id; render();
   for (const m of miss) {
     if (!live() || bad >= 3) break; let near = G2.anchor(t, m.k), far = 120; if (!near && m.area) { areas[m.area] ??= G2.choose(await ask(m.area), null) || 0; near = areas[m.area] || null; far = 250; }
@@ -1294,7 +1305,7 @@ async function geoAll() {
 const HERE_ERR = { 1: '沒有定位的權限，請到手機設定允許', 2: '現在抓不到位置，到空曠一點的地方再試', 3: '等太久了，再試一次' };
 Object.assign(A, {
   mapDay(b) { U.mday = b.v; location.hash = 'map'; }, mapAt(b) { U.mday = ''; focus = b.k; if (dlg.open) close(); if (view() === 'map') render(); else location.hash = 'map'; },
-  pinSet(b) { U.pin = b.k; map?.stop(); if (dlg.open) close(); if (view() === 'map') { render(); scrollTo(0, 0); } else location.hash = 'map'; }, pinOff() { U.pin = null; render(); }, geoAll, geoStop() { U.geo.stop = true; render(); },
+  pinPick(b) { const x = U.pf?.l[b.i]; if (x) { focus = U.pin; pinAt(x.p); } }, pinSet(b) { U.pin = b.k; U.pf = null; U.pq = ''; map?.stop(); if (dlg.open) close(); if (view() === 'map') { render(); scrollTo(0, 0); } else location.hash = 'map'; }, pinOff() { U.pin = U.pf = null; render(); }, geoAll, geoStop() { U.geo.stop = true; render(); },
   async mapPlay() { const s = mapStops(); if (!map) return toast('地圖還在載入，請等一下'); if (s.length < 2) return; $('.mapbox').scrollIntoView({ block: 'center' }); await map.play(s, x => { playing = { s: x, pause: false }; render(); }); playing = null; if (mapEl) mapEl.dataset.key = ''; if (view() === 'map') render(); },
   mapPause() { if (!playing) return; playing.pause = !playing.pause; map.pause(playing.pause); render(); }, mapStop: () => map?.stop(),
   here() {

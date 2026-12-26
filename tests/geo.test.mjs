@@ -42,3 +42,16 @@ test('離下一站多遠：寫直線距離；到了就說到了；下一站沒�
 });
 test('人還在台灣，或離行程很遠：不顯示，封面照行程', () => { assert.equal(G.around(HOKU, [25.03, 121.56], { spot: 'a' }), null); assert.equal(G.around({ spots: {} }, [43.6, 144.4]), null); });
 test('天氣用離人最近的那個地區；太遠就不用', () => { const l = [{ n: '網走', lat: 44.02, lon: 144.27 }, { n: '川湯', lat: 43.63, lon: 144.44 }]; assert.equal(G.closest(l, [43.62, 144.37], 40).n, '川湯'); assert.equal(G.closest(l, [25, 121], 40), null); assert.equal(G.closest([], [43, 144], 40), null); });
+// ── 打地名找位置 ──
+test('查到的跟打的字完全對不上時要提醒：台和臺算一樣，打英文不判斷', () => {
+  const x = (n, a = '') => [{ n, a }]; assert.equal(G.alike('台中車站', x('臺中車站')), true); assert.equal(G.alike('釧路站', x('釧路', '北海道釧路市')), true); assert.equal(G.alike('網走監獄', [...x('常呂漁港', '北海道北見市'), ...x('毛玉山林道', '北海道北見市')]), false); assert.equal(G.alike('網走監獄', [...x('常呂漁港'), ...x('博物館 網走監獄')]), true); assert.equal(G.alike('Sapporo Station', x('札幌')), true);
+});
+const NOM = (name, display_name, lat, lon) => ({ name, display_name, lat, lon });
+test('查到的地點：名稱和從大到小的地址；同一個車站的出口、站牌合併成一筆，外縣市同名的留著', () => {
+  const l = G.found([NOM('臺中車站', '臺中車站, 復興路四段, 新庄里, 東區, 臺中市, 401, 臺灣', '24.1371', '120.6868'), NOM('臺中車站(大智北路)', '臺中車站(大智北路), 大智北路, 新庄里, 東區, 臺中市, 401, 臺灣', '24.1377', '120.6876'), NOM('士林國小', '士林國小, 165, 大東路, 福德里, 士林區, 臺北市, 街上次分區, 111, 臺灣', '25.0931', '121.5242'), NOM('士林國小', '士林國小, 26, 馬那邦, 士林村, 泰安鄉, 苗栗縣, 365044, 臺灣', '24.3475', '120.9306')]);
+  assert.deepEqual(l, [{ n: '臺中車站', a: '臺中市東區新庄里復興路四段', p: [24.1371, 120.6868] }, { n: '士林國小', a: '臺北市士林區福德里大東路165', p: [25.0931, 121.5242] }, { n: '士林國小', a: '苗栗縣泰安鄉士林村馬那邦26', p: [24.3475, 120.9306] }]);
+});
+test('查到的地點：日本地址拿掉多餘的行政區；英文地址不倒過來；沒有名稱就用地址第一段；壞資料不算；最多六筆', () => {
+  assert.equal(G.found([NOM('常呂漁港', '常呂漁港, 北見市, 鄂霍茨克综合振兴局, 北海道, 北海道地方, 日本', '44.12', '144.10')])[0].a, '北海道北見市'); assert.equal(G.found([NOM('Cafe', 'Cafe, 5th Avenue, New York, 10001, United States', '40.7', '-73.9')])[0].a, '5th Avenue, New York');
+  assert.equal(G.found([NOM('', '7, 信義路五段, 臺北市, 臺灣', '25.03', '121.56')])[0].n, '7'); assert.deepEqual(G.found([NOM('x', 'x, y', 'abc', '1')]), []); assert.deepEqual(G.found(null), []); assert.equal(G.found(Array.from({ length: 12 }, (_, i) => NOM('店' + i, '店' + i + ', 臺灣', String(23 + i / 10), '121'))).length, 6);
+});
