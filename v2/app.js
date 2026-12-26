@@ -321,13 +321,14 @@ function rollNums() {   // 金額和上次看到的不一樣時，數字跑過�
     const f = t => { if (!e.isConnected) return; const p = Math.min(1, Math.max(0, t - t0) / 600); e.textContent = X.tween(a, b, 1 - (1 - p) ** 3); if (p < 1) requestAnimationFrame(f); }; f(now);
   }
 }
+let newer = false;   // 新版已經存進手機，等這個畫面重新打開
 function render(top) {
   if (dragging) return; if (!top && held && Date.now() - held < 2000) { owed ||= setTimeout(() => { owed = held = 0; render(); }, 2000); return; } cache = null;
   document.body.classList.toggle('out', !user || !!U.going); if (!user || U.going) { move(null); $('#app').innerHTML = lastHtml = authView(); keepMoving(); $('#offBar').innerHTML = ''; return; }
   const v = view(), n = sync.pending(), bad = sync.failed.length;
   $('#tripBtn').textContent = has() ? T().name : '旅遊記帳';
   $('#net').className = 'net' + (bad || !sync.online ? ' off' : n ? ' wait' : ''); $('#net').innerHTML = `<i></i>${bad ? bad + ' 筆沒存進去' : !sync.online ? '離線' : n ? '上傳中' : '已同步'}`;
-  $('#offBar').innerHTML = flags.setup ? '<div class="off-bar"><div class="col">資料庫還沒更新，暫時不能同步。請旅程管理者執行 supabase_v2.sql。</div></div>' : sync.lost && has() ? '<div class="off-bar"><div class="col">你已經不在這趟旅程的成員名單裡，看到的是手機裡的舊資料。</div></div>' : !sync.online && has() ? `<div class="off-bar"><div class="col">沒有網路，仍可看行程和記帳。${n ? n + ' 項修改等待上傳。' : ''}</div></div>` : '';
+  $('#offBar').innerHTML = flags.setup ? '<div class="off-bar"><div class="col">資料庫還沒更新，暫時不能同步。請旅程管理者執行 supabase_v2.sql。</div></div>' : sync.lost && has() ? '<div class="off-bar"><div class="col">你已經不在這趟旅程的成員名單裡，看到的是手機裡的舊資料。</div></div>' : !sync.online && has() ? `<div class="off-bar"><div class="col">沒有網路，仍可看行程和記帳。${n ? n + ' 項修改等待上傳。' : ''}</div></div>` : newer ? '<div class="off-bar"><div class="col newer"><span>有新版本</span><button class="btn sm" data-a="renew">更新</button></div></div>' : '';
   $('#nav').innerHTML = has() ? [['today', '今天'], ['plan', '行程'], ['add', '記帳'], ['money', '帳務'], ['more', '更多']].map(([k, t]) => k === 'add' ? `<button data-a="add">${ic(k)}<span>${t}</span></button>` : `<a href="#${k}" class="${v === k || (k === 'more' && !['today', 'plan', 'money'].includes(v)) ? 'on' : ''}">${ic(k)}<span>${t}</span>${k === 'more' && waitVote().length ? `<i class="cnt num" aria-label="${waitVote().length} 個地方等你投票">${waitVote().length}</i>` : ''}</a>`).join('') : '';
   document.body.classList.toggle('nonav', !has());
   const html = V[v](), f = document.activeElement?.id;
@@ -578,7 +579,7 @@ const A = {
   export() { const t = T(), docs = C.copyDocs(t, t.start, t.end, 1), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, name: t.name, start: t.start, end: t.end, currency: t.cur, rate: t.rate, budget: t.budget, docs })], { type: 'application/json' })); a.download = t.name.replace(/[\\/:*?"<>|]/g, '') + '.json'; a.click(); toast('行程檔不含帳目，可以拿來建立下一趟旅程'); },
   share: () => navigator.share({ title: T().name, text: `一起加入「${T().name}」，點開連結、選自己是誰就能加入，不用註冊：\n${link()}` }).catch(() => {}),
   goSplit() { U.money = 'split'; location.hash = 'money'; }, invite: () => navigator.share ? A.share() : A.copy({ v: link(), m: '邀請連結已複製，貼到 LINE 給旅伴' }),
-  trips() { location.hash = 'trips'; loadList(); }, async pick(b) { await openTrip(b.id); location.hash = 'today'; render(1); }, reload: () => loadList(),
+  trips() { location.hash = 'trips'; loadList(); }, async pick(b) { await openTrip(b.id); location.hash = 'today'; render(1); }, reload: () => loadList(), renew: () => location.reload(),
   newTrip() { if (!navigator.onLine) return toast('建立旅程需要網路'); const s = addDay(today(), 30); sheet('newTrip', { from: '', name: '', start: s, end: addDay(s, 4), cur: 'JPY', rate: CUR.JPY[2], main: 'TWD', budget: '', me: has() ? M(me()).n : '', emoji: has() && EMOJIS.includes(M(me()).e) ? M(me()).e : EMOJIS[0] }); }, join: () => navigator.onLine ? sheet('join', { code: '' }) : toast('加入旅程需要網路'),
   authMode(b) { U.auth = b.v; render(); }, async guest() { const { error } = await sb.auth.signInAnonymously(); if (error) authMsg(authZh(error.message)); else if (!ls('invite')) setTimeout(() => sheet('join', { code: '' }), 400); },
   zoomBy: b => setZoom(U.d.z * 1.12 ** +b.n), zoomTo(b) { U.d.x = U.d.y = 0; setZoom(+b.n); }, reCrop() { const d = U.d; sheet('crop', { ...d.adj, back: [U.sheet, d] }); drawCrop(); },
@@ -1248,5 +1249,5 @@ const came = grab(), u0 = savedUser(); if (u0) enter(u0); else if (came) direct(
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { const ask = () => navigator.onLine && r.active.postMessage('check'); setTimeout(ask, 3000); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && ask()); }).catch(e => console.warn(e));
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'new') toast('有新版本', () => location.reload(), '更新'); });
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data !== 'new') return; newer = true; render(); toast('有新版本', () => location.reload(), '更新'); });
 }

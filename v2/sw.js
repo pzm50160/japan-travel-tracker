@@ -6,8 +6,10 @@ const fresh = () => Promise.all(FILES.map(async f => { const r = await fetch(f, 
 const save = async a => { const c = await caches.open(APP); for (const [f, r] of a) await c.put(f, r); };
 // 手機裡存著看不懂邀請連結的舊版時，換好新版就幫他重開那個連結，不會停在舊的登入畫面
 let old = false; const stale = async () => { const r = await (await caches.open(APP)).match('app.js'); old = !!r && !(await r.text()).includes('&join='); };
-self.addEventListener('install', e => e.waitUntil(stale().then(fresh).then(save).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim().then(async () => { if (old) for (const w of await self.clients.matchAll({ type: 'window' })) if (/[?&]join=/.test(w.url)) w.navigate(w.url).catch(() => {}); })));   // 不能等它：重開的網頁要等這裡結束才拿得到檔案
+// 這個檔案自己也更新時，換檔案的是 install；開著的畫面還是舊的，要在這裡通知，不然沒有人知道有新版
+let swapped = false; const compare = async a => { const c = await caches.open(APP); for (const [f, r] of a) { const had = await c.match(f); if (had && await had.text() !== await r.clone().text()) { swapped = true; break; } } return a; };
+self.addEventListener('install', e => e.waitUntil(stale().then(fresh).then(compare).then(save).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim().then(async () => { if (old) for (const w of await self.clients.matchAll({ type: 'window' })) if (/[?&]join=/.test(w.url)) w.navigate(w.url).catch(() => {}); if (swapped) for (const w of await self.clients.matchAll({ type: 'window' })) w.postMessage('new'); })));   // 不能等它：重開的網頁要等這裡結束才拿得到檔案
 // 全部下載成功才替換，避免新舊程式混在一起
 async function check() {
   const c = await caches.open(APP), a = await fresh(); let diff = false;
