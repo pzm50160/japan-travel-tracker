@@ -1,5 +1,5 @@
 // 一起玩：給未來的信、打賭、祕密任務、同一刻、報紙、頒獎、往年今天、體感翻譯
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import * as C from '../v2/core.js'; import * as P from '../v2/play.js'; import * as S from '../v2/scene.js'; import * as BK from '../v2/backup.js'; import { MISSIONS } from '../v2/data.js'; import { PLACES } from '../v2/place.js';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import * as C from '../v2/core.js'; import * as P from '../v2/play.js'; import * as S from '../v2/scene.js'; import * as BK from '../v2/backup.js'; import { MISSIONS, LUCK } from '../v2/data.js'; import { PLACES } from '../v2/place.js';
 const mem = Object.fromEntries([['a', '甲'], ['b', '乙'], ['c', '丙']].map(([id, name]) => [id, { id, name, emoji: '😊' }]));
 const row = (id, amount, o = {}) => ({ id, name: id, amount, amount_twd: Math.round(amount * .2), currency: 'JPY', date: '2027-02-10', cat: '餐飲', pay: '現金', store: '', notes: null, payer_id: 'a', split_mode: 'equal', participants: { a: true, b: true, c: true }, created_by: 'a', time_min: null, sort_order: 700, ...o });
 const make = (docs = [], exp = [], me = 'a', t = {}) => C.build({ trip: { id: 't', name: '旅程', start_date: '2027-02-10', end_date: '2027-02-12', rate: .2, budget: 50000, currency: 'JPY', ...t }, me, mem, exp: Object.fromEntries(exp.map(e => [e.id, e])), doc: Object.fromEntries(docs.map(([id, kind, data]) => [id, { id, kind, data }])) });
@@ -26,6 +26,16 @@ test('猜對次數：只算有公布答案的題目', () => { const T = make([be
 test('出題靈感從行程來：有流冰就問流冰、有設預算才問預算；出過的不再出現', () => {
   const ice = ['i1', 'item', { d: '2027-02-11', o: 1, txt: '搭船看流冰' }], q = T => P.ideas(T).map(x => x.q).join(); assert.match(q(make([ice])), /2\/11.*流冰/); assert.doesNotMatch(q(make()), /流冰/); assert.match(q(make()), /預算/); assert.doesNotMatch(q(make([], [], 'a', { budget: 0 })), /預算/);
   const one = P.ideas(make([ice]))[0]; assert.ok(one.opts.length >= 2); assert.ok(!q(make([ice, ['bt9', 'bet', { by: 'a', ...one }]])).includes(one.q)); assert.ok(P.ideas(make()).some(x => x.opts.join() === '甲,乙,丙'), '有一題的選項是旅伴');
+});
+
+/* 今日運勢 */
+test('運勢：同一天每支手機看到的都一樣；每天換；兩個星期內同一個人不會抽到一樣的話，旅伴也不會同一天撞在一起', () => {
+  const T = make(), ds = Array.from({ length: 14 }, (_, i) => C.addDay('2027-02-10', i)), l = id => ds.map(d => P.luck(T, id, d, LUCK)); assert.deepEqual(l('a'), l('a')); assert.deepEqual(P.luck(make([], [], 'b'), 'a', ds[0], LUCK), l('a')[0], '在別人手機上看也一樣');
+  for (const id of 'abc') assert.equal(new Set(l(id).map(x => x.line)).size, 14, id); ds.forEach((d, i) => assert.equal(new Set([...'abc'].map(id => l(id)[i].line)).size, 3, d)); assert.ok(new Set(l('a').map(x => x.rank)).size >= 3, '不會每天都一樣好');
+});
+test('運勢：好籤比較常見、沒有嚇人的籤；冬天的小物只有冬天的旅程才出現；幸運時刻是醒著的時間', () => {
+  const n = {}, item = [new Set(), new Set()], T = make(); for (let i = 0; i < 2000; i++) { const d = C.addDay('2027-01-01', i); [false, true].forEach(cold => item[+cold].add(P.luck(T, 'a', d, LUCK, cold).item)); const x = P.luck(T, 'a', d, LUCK); n[x.rank] = (n[x.rank] || 0) + 1; assert.ok(x.hour >= 9 && x.hour <= 20); assert.ok(x.color[0] && /^#/.test(x.color[1])); }
+  assert.deepEqual(Object.keys(n).sort(), LUCK.rank.map(r => r[0]).sort(), '每一種都抽得到'); assert.ok(n.大吉 > n.末吉 && n.大吉 < 700); assert.ok(!Object.keys(n).some(k => k.includes('凶'))); const cold = LUCK.item.filter(x => x[1] === 'cold').map(x => x[0]); assert.ok(cold.length); for (const c of cold) { assert.ok(!item[0].has(c), c); assert.ok(item[1].has(c), c); }
 });
 
 /* 祕密任務 */

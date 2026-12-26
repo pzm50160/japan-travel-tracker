@@ -11,7 +11,7 @@ import * as FM from './film.js';
 import * as PL from './play.js';
 import * as PU from './push.js';
 import * as BK from './backup.js'; import { openMap, DAYC, rideOf, preload } from './map.js';
-import { CATS, PAYS, EMOJIS, TRANSPORT, PHRASES, SPEAK, CONTACTS, PACK_BASE, PACK_COLD, PACK_COOL, PACK_WARM, PACK_HOT, PACK_WATER, COUNTRY, LIVE, MISSIONS } from './data.js';
+import { CATS, PAYS, EMOJIS, TRANSPORT, PHRASES, SPEAK, CONTACTS, PACK_BASE, PACK_COLD, PACK_COOL, PACK_WARM, PACK_HOT, PACK_WATER, COUNTRY, LIVE, MISSIONS, LUCK } from './data.js';
 import { sb, savedUser, makeStore, makeApi, photoUrl, flags, zh } from './api.js';
 import { Sync } from './sync.js';
 import { EXT } from './config.js';
@@ -145,12 +145,12 @@ const V = {
     const dy = X.daily(t, d), dyT = dy == null ? '' : `<span class="soft num" style="display:block">${left > 0 ? '平均每天 ' + nt(dy) : dy >= 0 ? '今天還能花 ' + nt(dy) : '今天超過 ' + nt(-dy)}</span>`, boxes = x => `<section class="two">${x || `<div class="card">已花費<b class="num" data-n="all">${a1}</b><span class="soft num">${a2 ? a2 + '・' : ''}${all.length} 筆</span></div>`}${bud ? `<div class="card">${bud < used ? '超出預算' : '預算剩下'}<b class="num ${bud < used ? 'neg' : ''}" data-n="bud${bud < used}">${b1.replace('−', '')}</b><span class="soft">已用 ${pct}%${b2 ? '・' + b2.replace('−', '') : ''}</span>${dyT}</div>` : '<div class="card">預算<b>還沒設定</b><span class="soft">在「旅程與成員」填</span></div>'}</section>`;
     const spent = all.filter(e => e.date === d).sort(C.byOrder);
     const before = `<section><h2>出發前還要做 <a class="btn sm" href="#todo">${todo.length ? '全部 ' + todo.length + ' 項' : '待辦清單'}</a></h2>${todo.length ? `<div class="card pad">${todo.slice(0, 4).map(i => ck(i)).join('')}</div>` : '<div class="empty">目前沒有待辦</div>'}</section>`;
-    if (!day) return `${warnBars(d)}<section class="card">${art}<div class="pad">${left > 0 ? `<p>距離出發</p><p class="big num">${left} 天</p>` : '<p class="big">旅程已結束</p>'}<p>${range(t.start, t.end)}，共 ${C.nDays(t)} 天・${t.members.length} 人</p></div></div></section>${voteBar()}${quick()}${pushCard()}${playBar()}${agoCard()}${hereCard(left > 0)}${left === 1 ? eveCard(t, d, null) : ''}${mine(t)}${mem}
+    if (!day) return `${warnBars(d)}<section class="card">${art}<div class="pad">${left > 0 ? `<p>距離出發</p><p class="big num">${left} 天</p>` : '<p class="big">旅程已結束</p>'}<p>${range(t.start, t.end)}，共 ${C.nDays(t)} 天・${t.members.length} 人</p>${left > 0 ? sunCard(d) : ''}</div></div></section>${voteBar()}${quick()}${luckCard()}${pushCard()}${playBar()}${agoCard()}${hereCard(left > 0)}${left === 1 ? eveCard(t, d, null) : ''}${mine(t)}${mem}
       ${left > 0 ? before : ''}
       ${t.flights[0] && left > 0 ? `<section><h2>第一段航班</h2>${flight(t.flights[0])}</section>` : ''}${boxes()}${spent.length ? `<section><h2>今天的花費 <a class="btn sm" href="#money">全部紀錄</a></h2><div class="card" style="padding:0 16px">${spent.map(e => expRow(e)).join('')}</div></section>` : ''}`;
     const up = C.nextUp(t, d, nowMin()), nx = up?.item, ck2 = C.clock(day.items), td = all.filter(e => e.date === d).sort(C.byOrder), h = stayOf(t, d), s = nx?.spot && t.spots[nx.spot], [c1, c2] = two(td);
     const tmr = up?.date === C.addDay(d, 1), nxt = nx ? `<p>${up.date > d ? '明天第一站' : '下一站'}・${esc(nx.t)}</p><h3>${esc(nx.txt)}</h3><p class="soft">${esc(nx.sub)}</p><div class="row" style="margin-top:10px">${s ? `<a class="btn y" target="_blank" rel="noopener" href="${esc(mapOf(s))}">導航</a>${s.mc ? `<button class="btn" data-a="copy" data-v="${esc(s.mc)}">複製 MapCode</button>` : ''}` : ''}${ro() ? '' : `<button class="btn" data-a="addFrom" data-id="${esc(nx.id)}">在這裡記帳</button>`}</div>` : '';
-    return `${warnBars(d)}<section class="card">${art}<div class="pad"><p>${day.pre ? `行前，${left === 1 ? '明天' : left + ' 天後'}出發` : `${C.dayNo(t, day)}，共 ${C.nDays(t)} 天`}・${t.members.length} 人・${md(d)}（${wd(d)}）${now()}</p><h1>${esc(day.title || t.name)}</h1>${wxLine(d)}${sunCard(d)}</div></div></section>${voteBar()}${quick()}${pushCard()}${playBar()}${hereCard(true)}${mine(t)}${day.pre && todo.length ? before : ''}
+    return `${warnBars(d)}<section class="card">${art}<div class="pad"><p>${day.pre ? `行前，${left === 1 ? '明天' : left + ' 天後'}出發` : `${C.dayNo(t, day)}，共 ${C.nDays(t)} 天`}・${t.members.length} 人・${md(d)}（${wd(d)}）${now()}</p><h1>${esc(day.title || t.name)}</h1>${wxLine(d)}${sunCard(d)}</div></div></section>${voteBar()}${quick()}${luckCard()}${pushCard()}${playBar()}${hereCard(true)}${mine(t)}${day.pre && todo.length ? before : ''}
       ${tmr ? eveCard(t, d, up, `<div class="next pad">${nxt}</div>`) : (nx ? `<section class="card next pad">${nxt}</section>` : '') + eveCard(t, d, up)}
       ${boxes(`<div class="card">今天花費<b class="num" data-n="day">${c1}</b><span class="soft num">${c2 ? c2 + '・' : ''}${td.length} 筆</span></div>`)}
       ${todayStamps(t, d)}
@@ -307,7 +307,7 @@ const authZh = m => /invalid login/i.test(m) ? '信箱或密碼不對' : /alread
 /* ── 主畫面 ── */
 const view = () => { const h = location.hash.slice(1); return !has() ? 'trips' : V[h] ? h : 'today'; };
 let lastHtml = '', dragging = false;
-let ahead = 0; const keepMoving = () => { const s = $('#app .scene'); if (s) s.style.setProperty('--t0', (-performance.now() / 1000 - ahead).toFixed(2) + 's'); };   // 風景接著動，不從頭開始
+let ahead = 0; const keepMoving = () => { const s = $('#app .scene'); if (s) s.style.setProperty('--t0', (-performance.now() / 1000 - ahead).toFixed(2) + 's'); sunTick(); };   // 風景接著動，不從頭開始；太陽移到現在的位置
 // 手指還按著就先不重畫，不然按鈕在按下和放開之間被換掉，那一下會沒反應；放開後（最多等兩秒）補畫
 let held = 0, owed = 0; const letGo = () => { held = 0; if (owed) { clearTimeout(owed); owed = setTimeout(() => { owed = 0; render(); }); } };
 addEventListener('pointerdown', () => { held = Date.now(); }, true); addEventListener('pointercancel', letGo, true); addEventListener('click', letGo, true); addEventListener('pointerup', () => setTimeout(letGo, 80), true);
@@ -692,14 +692,18 @@ function wxLine(date) {
   return btn(`${w.y ? '去年同日 ' : ''}${e} ${s}　${t(w.hi)} / ${t(w.lo)}${w.p == null ? '' : `　降水 ${w.p}%`}`);
 }
 // 那天最後一站的日出日落，用當地時間顯示；不知道當地時差時只算今天（手機的時間就是當地時間）
+function sunSpot(date) {
+  const t = T(), i = t.days.findIndex(d => d.date === date); let w = wxFor(t.days[i]?.area || ''), p = i < 0 ? null : G2.stops(t, i).at(-1)?.p || (w && [w.lat, w.lon]), n = '';
+  if (!p && date < t.start) { w = wxFor(nowArea()); if (w) { p = [w.lat, w.lon]; n = w.area || w.n; } } return p ? { p, w, n } : null;   // 還沒出發：看目的地的，並寫明是哪裡
+}
 function sunOf(date) {
-  const t = T(), i = t.days.findIndex(d => d.date === date), w = wxFor(t.days[i]?.area || ''), p = G2.stops(t, i).at(-1)?.p || (w && [w.lat, w.lon]); if (i < 0 || !p) return null;
-  const s = SC.sunTimes(date, ...p), tz = (w && WX[wxKey(w)]?.tz) ?? (date === today() ? -60 * new Date().getTimezoneOffset() : null); return s && tz != null ? { ...s, at: d => new Date(+d + tz * 1000).toISOString().slice(11, 16) } : null;
+  const o = sunSpot(date); if (!o) return null; const { p, w, n } = o, s = SC.sunTimes(date, ...p), tz = (w && WX[wxKey(w)]?.tz) ?? (date === today() && !n ? -60 * new Date().getTimezoneOffset() : null); return s && tz != null ? { ...s, n, next: SC.sunTimes(C.addDay(date, 1), ...p)?.rise, at: d => new Date(+d + tz * 1000).toISOString().slice(11, 16) } : null;
 }
 const sunLine = date => { const s = sunOf(date); return s ? `<p class="soft num" style="margin-top:8px">日出 ${s.at(s.rise)}・日落 ${s.at(s.set)}</p>` : ''; };
-function sunCard(date) {   // 天黑後就不顯示
-  const s = sunOf(date), left = s ? (s.set - Date.now()) / 6e4 : 0; if (left <= 0) return ''; const k = Math.max(0, Math.min(1, (Date.now() - s.rise) / (s.set - s.rise))), soon = left <= 60;
-  return `<div class="sunset num${soon ? ' soon' : ''}"><svg viewBox="0 0 104 44" aria-hidden="true"><path d="M8 38Q52-14 96 38" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/><path d="M2 38H102" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/><circle cx="${(8 + 88 * k).toFixed(1)}" cy="${(38 - 104 * k * (1 - k)).toFixed(1)}" r="8" fill="${soon ? '#F0805F' : '#F6D27A'}" stroke="var(--ink)" stroke-width="2.5"/></svg><div><b>${s.at(s.set)} 日落</b><small>${soon ? '快天黑了，' : ''}還有 ${X.span(left)}</small></div></div>`;
+function sunCard(date) {
+  const s = sunOf(date); if (!s) return ''; const now = Date.now(), up = (s.rise - now) / 6e4, left = (s.set - now) / 6e4, k = Math.max(0, Math.min(1, (now - s.rise) / (s.set - s.rise))), soon = left > 0 && left <= 60;
+  const [open, end] = ownCover(T().covers?.[0]) ? ['<div', '</div>'] : ['<button data-a="sunPlay"', '</button>'], say = up > 0 ? '離日出還有 ' + X.span(up) : left > 0 ? `${soon ? '快天黑了，' : ''}離日落還有 ${X.span(left)}` : s.next ? `明天 ${s.at(s.next)} 日出` : '';
+  return `${open} class="sunset num${soon ? ' soon' : ''}"><span class="ends"><span><small>日出</small> <b>${s.at(s.rise)}</b></span><svg viewBox="0 0 104 44" aria-hidden="true"><path d="M8 38Q52-14 96 38" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/><path d="M2 38H102" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>${up > 0 || left <= 0 ? '<path d="M56 8a10 10 0 1 0 5 15A9 9 0 0 1 56 8z" fill="#FBE7A8" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>' : `<circle cx="${(8 + 88 * k).toFixed(1)}" cy="${(38 - 104 * k * (1 - k)).toFixed(1)}" r="8" fill="${soon ? '#F0805F' : '#F6D27A'}" stroke="var(--ink)" stroke-width="2.5"/>`}</svg><span><small>日落</small> <b>${s.at(s.set)}</b></span></span><span class="say">${s.n ? `${esc(s.n)}當地時間・` : ''}${say}</span>${end === '</button>' ? '<small class="go">▶ 看太陽走一遍</small>' : ''}${end}`;
 }
 function eveCard(t, date, up, next = '') {   // next：今天都結束時，把「明天第一站」整塊併進來
   const e = X.eve(t, date, nowMin(), up); if (!e) return ''; const d = e.day, p = wxFor(d.area || ''), w = p && WX[wxKey(p)]?.d?.[d.date], deg = n => String(Math.round(n)).replace('-', '−') + '°', row = (i, x, c = '') => `<div class="evr ${c}"><i aria-hidden="true">${i}</i><div class="g">${x}</div></div>`, name = h => esc(t.spots[h.spot]?.name || '住宿');
@@ -949,15 +953,29 @@ const qi = k => `<svg class="qi" viewBox="0 0 24 24" aria-hidden="true">${QI[k]}
 // 空白頁的插圖：三個景物站一排
 const sights = (...l) => `<svg class="sights" viewBox="0 0 400 118" aria-hidden="true"><path d="M8 112H392" stroke="#3E3A39" stroke-width="3" stroke-linecap="round"/>${l.map((k, i) => `<g transform="translate(${72 + i * 128} 111) scale(.9)">${sightArt(k)}</g>`).join('')}</svg>`;
 const quick = () => { const s = (k, t) => qi(k) + t; return `<div class="quick" role="navigation" aria-label="捷徑"><a href="#map">${s('map', '旅程地圖')}</a><a href="#stamp">${s('stamp', '集章冊')}</a><a href="#film">${s('film', '旅行影片')}</a>${ro() ? '' : `<button data-a="say">${s('say', '用說的記帳')}</button>`}</div>`; };
-function sceneNow(day) {   // day：行程頁看的那一天；不給就是現在
-  const t = T(), d = today(), date = day || C.nearDay(t, d), live = date === d, i = t.days.findIndex(x => x.date === date), ar = t.days[i]?.area || '', w = wxFor(ar) || (ar ? null : t.wx[0]), c = w && WX[wxKey(w)], f = c?.d?.[date], p = G2.stops(t, i)[0]?.p || (w ? [w.lat, w.lon] : G2.stops(t)[0]?.p) || [];
-  const at = new Date(Math.floor(Date.now() / 6e5) * 6e5 + diffDay(d, date) * 864e5), tz = -at.getTimezoneOffset(), when = day && !live ? new Date(Date.parse(date + 'T12:00Z') - (p[1] ?? tz / 4) * 24e4) : at;   // 看別天就畫中午
+function sceneNow(day, ms) {   // day：行程頁看的那一天；不給就是現在。ms：要看幾點的天空
+  const t = T(), d = today(), date = day || C.nearDay(t, d), live = date === d, i = t.days.findIndex(x => x.date === date), ar = t.days[i]?.area || '', w = wxFor(ar) || (ar ? null : t.wx[0]), c = w && WX[wxKey(w)], f = c?.d?.[date], p = !day && sunSpot(d)?.p || G2.stops(t, i)[0]?.p || (w ? [w.lat, w.lon] : G2.stops(t)[0]?.p) || [];
+  const at = new Date(ms ?? Math.floor(Date.now() / 6e5) * 6e5), tz = -at.getTimezoneOffset(), when = day && !live ? new Date(Date.parse(date + 'T12:00Z') - (p[1] ?? tz / 4) * 24e4) : at;   // 看別天就畫中午
   const go = SC.dayScene(t, date, day ? undefined : live ? nowMin() : undefined); if (!day && !live && d < t.start && t.flights.length) go.ride = 'plane'; return { ...SC.sceneOf({ when, lat: p[0], lon: p[1], tz, code: live && fresh(c) ? c.cur : f?.c, lo: f?.lo }), ...go, deco: SC.decoOf(t, date, day || !live ? undefined : nowMin(), !day && live && Date.now() - HERE.at < 18e5 ? HERE.k : ''), pile: live && fresh(c) && c.now ? SC.pileOf(c.now.snow ?? (c.now.depth || 0) * 100) : 0 };
 }
 const riders = t => t.members.map(m => m.a ? { img: img(m.a) } : { t: m.e || (m.n || '?')[0] }), liveScene = day => SC.draw(sceneNow(day), riders(T()));
 const HONK = { n: 0, stop: null };
+// 首頁的太陽跟著時間慢慢移動：只改有變的地方，山和車不會重來
+let lapse = false; const morph = (a, b) => { if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; } for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value); const x = [...a.childNodes], y = [...b.childNodes]; if (x.length === y.length && x.every((n, i) => n.nodeName === y[i].nodeName)) x.forEach((n, i) => morph(n, y[i])); else a.replaceChildren(...y); };
+const svgOf = h => { const x = document.createElement('div'); x.innerHTML = `<svg>${h}</svg>`; return x.firstChild.firstChild; };
+function sunTick() {
+  const o = $('#app .scene'); if (lapse || HONK.stop || !o || !user || U.going || !has() || view() !== 'today') return; morph(o, svgOf(SC.draw(sceneNow('', Date.now()), riders(T()))));
+  const c = $('#app .sunset'), h = c && sunCard(today()); if (h && Date.now() - held > 2000) { const x = document.createElement('div'); x.innerHTML = h; if (x.innerHTML !== c.outerHTML) c.replaceWith(x.firstChild); }
+}
 SH.cover = () => { const c = T().covers?.[0] || '', art = /^(.*\/art\/(?!live)[\w-]+\.svg)(#still)?$/.exec(c)?.[1]; return ['換封面', `<div class="covers"><button type="button" data-a="coverSet" data-v="${esc(art || new URL('art/live.svg', location).href.split('#')[0])}">${liveScene()}<b>會動的風景<small class="soft" style="display:block">跟著當地的時間和天氣、接下來要去的地方、搭的交通工具自動變</small></b></button>${art ? `<button type="button" data-a="coverSet" data-v="${esc(art)}#still"><img src="${esc(art)}" alt=""><b>行程附的插畫</b></button>` : ''}<button type="button" data-a="coverPick"><b>＋ 選一張照片</b></button></div>`]; };
 Object.assign(A, {
+  sunPlay() {   // 用九秒播完今天的太陽，日出和日落前後放慢；看不到太陽的天氣就當多雲，才看得到
+    const s = sunOf(today()); let o = $('#app .hero .scene'); if (!s || !o || lapse) return; HONK.stop?.(); lapse = true; const H = 6e4, pts = [[0, +s.rise - 45 * H], [.4, +s.rise + 75 * H], [.6, +s.set - 75 * H], [1, +s.set + 45 * H]], t0 = performance.now(); let full = 0, last = 0; scrollTo({ top: 0, behavior: 'smooth' });
+    const f = t => {
+      const k = (t - t0) / 9000; if (!o.isConnected) { o = $('#app .hero .scene'); full = 0; } /* 背景同步重畫了，接著播 */ if (!o || k >= 1) { lapse = false; lastHtml = ''; render(); return; } if (t - last < 33) return requestAnimationFrame(f); last = t; const i = Math.max(1, pts.findIndex(p => k < p[0])), [a, b] = [pts[i - 1], pts[i]], ms = a[1] + (b[1] - a[1]) * Math.max(0, k - a[0]) / (b[0] - a[0]), v = sceneNow('', ms); if (!['clear', 'cloud'].includes(v.wx)) v.wx = 'cloud';
+      if (t - full > 250) { full = t; morph(o, svgOf(SC.draw(v, riders(T())))); } else { const y = o.querySelector('.sky'); if (y) morph(y, svgOf(SC.sky(v))); } const say = $('#app .sunset .say'); if (say) say.textContent = s.at(ms); requestAnimationFrame(f);
+    }; requestAnimationFrame(f);
+  },
   honk() {   // 喊一聲、跳起來、風景衝快一下；連點就重來
     const s = $('#app .scene'); if (!s) return; HONK.stop?.(); const t0 = performance.now(), go = s.getAnimations({ subtree: true }).filter(a => /^(roll|spin|leg|flake|drop)$/.test(a.animationName)); go.forEach(a => a.updatePlaybackRate(5));
     s.getBoundingClientRect(); s.classList.add('honk'); s.insertAdjacentHTML('beforeend', SC.cheer(s.dataset.ride, HONK.n++, s.dataset.wx === 'snow')); navigator.vibrate?.([35, 45, 70]);
@@ -992,13 +1010,22 @@ const HERE = { k: '', at: 0, try: 0 }; let told = '', snapWas = '';   // HERE：
 const seenKey = k => `seen_${k}_${T().id}`, nudge = () => PL.nudges(T(), T().me, today(), nowMin(), { open: ls(seenKey('open')), award: ls(seenKey('award')) });
 const NUDGE = { snap: n => ['snap', n.now ? '就是現在！大家一起拍一張' : '今天的同一刻還沒拍', n.now ? '拍你正在做的事，二十分鐘內算準時' : `時間是 ${C.toTime(n.at)}，現在補拍還來得及`], quest: () => ['quest', '抽今天的祕密任務', '先不要告訴別人'], open: n => ['cap', `有 ${n.n} 封信可以拆了`, '出發前寫給現在的你們'], award: () => ['award', '頒獎典禮開始了', '看看誰拿到什麼獎'], bet: n => ['bet', `有 ${n.n} 題還沒押`, '押了才看得到別人選什麼'], cap: () => ['cap', '寫一封給未來的信', `${md(T().end)} 才能一起拆開`] };
 const playBar = () => { const l = nudge(); return l.length ? `<section class="card plays">${l.map(n => { const [k, a, b] = NUDGE[n.k](n); return `<a href="#${k}" class="${n.now ? 'soon' : ''}">${qi(k)}<span class="g"><b>${a}</b><small>${b}</small></span><span aria-hidden="true">›</span></a>`; }).join('')}</section>` : ''; };
+// 今日運勢：搖過才看得到，記在這支手機；內容是算出來的，所以旅伴的也看得到
+const luckKey = () => 'luck_' + T().id; let shook = 0;
+function luckCard() {
+  const t = T(), d = today(); if (ro() || d > t.end || !t.members.some(m => m.id === t.me)) return ''; const cold = packDoc(t).temp === 'cold', of = id => PL.luck(t, id, d, LUCK, cold);
+  if (ls(luckKey()) !== d + t.me) return `<button class="card luckbar" data-a="luckDraw">${LUCK_ART}<span class="g"><b>今日運勢</b><small>搖一支籤，看今天的手氣</small></span><span class="btn sm y" aria-hidden="true">搖籤</span></button>`;
+  const x = of(t.me), rest = t.members.filter(m => m.id !== t.me), tag = r => `<span class="tag" style="background:var(--${r.bg})">${r.rank}</span>`;
+  return `<section class="card luck${Date.now() - shook < 1200 ? ' fresh' : ''}"><div class="top"><div class="rank" style="background:var(--${x.bg})">${[...x.rank].map(c => `<span>${c}</span>`).join('')}</div><div class="g"><p class="soft num">${md(d)} 今日運勢</p><h3>${esc(x.line)}</h3></div></div><dl><div><dt>幸運色</dt><dd><i style="background:${x.color[1]}"></i>${x.color[0]}</dd></div><div><dt>幸運小物</dt><dd>${x.item}</dd></div><div><dt>幸運時刻</dt><dd class="num">${C.toTime(x.hour * 60)}</dd></div></dl>${rest.length ? `<div class="mates">${rest.map(m => `<span>${face(m)}${esc(m.n)} ${tag(of(m.id))}</span>`).join('')}</div>` : ''}</section>`;
+}
+const LUCK_ART = '<svg viewBox="0 0 44 52" aria-hidden="true"><g stroke="#3E3A39" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M14 18L9 4l5-1 5 15M21 18V2h5v16M29 18l5-13 5 2-5 13" fill="#FBE7C6"/><path d="M7 18h30l-3 31H10z" fill="#E8604C"/><path d="M14 26h16v15H14z" fill="#fff"/><path d="M18 31h8M22 28.500v10M18.500 38.500h7" fill="none"/></g></svg>';
 function agoCard() {
   const t = T(), x = PL.yearsAgo(t, today()); if (!x) return ''; const s = x.txt.split('\n')[0];
   return `<section class="card ago">${x.pic ? `<button data-a="photo" data-v="${esc(x.pic)}" aria-label="放大照片"><img src="${esc(img(x.pic))}" alt=""></button>` : ''}<div class="pad"><p class="soft">${x.y} 年前的今天・${x.no ? `第 ${x.no} 天` : '行前'}${x.day.area ? '・' + esc(x.day.area) : ''}</p><h3>${esc(x.day.title || '那天你們在旅行')}</h3>${s ? `<p>「${esc([...s].length > 60 ? [...s].slice(0, 60).join('') + '…' : s)}」</p>` : ''}${x.n ? `<p class="soft num">那天花了 ${nt(x.twd)}，共 ${x.n} 筆</p>` : ''}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="paperAt" data-v="${x.date}">看那天的報紙</button><a class="btn sm" href="#memoir">打開回憶錄</a></div></div></section>`;
 }
 // 每 15 秒看一次：同一刻到了就提醒；允許過定位的手機，順便看人在哪個地點旁邊
 function playTick() {
-  if (!has()) return; const t = T(), d = today(), s = PL.snapState(t, t.me, d, nowMin())?.k || ''; if (s !== snapWas) { snapWas = s; render(); }
+  if (!has()) return; sunTick(); const t = T(), d = today(), s = PL.snapState(t, t.me, d, nowMin())?.k || ''; if (s !== snapWas) { snapWas = s; render(); }
   if (s === 'now' && !ro() && told !== t.id + d && tip.hidden && !dlg.open) { told = t.id + d; navigator.vibrate?.([60, 60, 60]); if (view() !== 'snap') toast('就是現在！拍一張你正在做的事', () => { location.hash = 'snap'; }, '去拍'); }
   if (d < t.start || d > t.end || Date.now() - HERE.try < 6e5 || !navigator.permissions) return; HERE.try = Date.now();
   navigator.permissions.query({ name: 'geolocation' }).then(p => p.state === 'granted' && navigator.geolocation.getCurrentPosition(r => { if (!has()) return; HERE.k = SC.nearKind(T(), [r.coords.latitude, r.coords.longitude]); HERE.at = Date.now(); render(); }, () => { /* 抓不到就照行程 */ }, { timeout: 15000, maximumAge: 6e5 })).catch(() => { /* 不支援就照行程 */ });
@@ -1066,6 +1093,7 @@ Object.assign(A, {
   bet(b) { const x = T().bet.find(x => x.id === b.id); sheet('bet', x ? { id: x.id, by: x.by, q: x.q, opt: x.opts.join('\n'), d: x.d || '' } : { q: '', opt: '會\n不會', d: '' }); }, betIdea(b) { const x = PL.ideas(T())[b.i]; sheet('bet', { q: x.q, opt: x.opts.join('\n'), d: x.d }); },
   betAns: b => sheet('betAns', { ...T().bet.find(x => x.id === b.id) }),
   betPick(b) { act(t => { const x = PL.bets(t, me(), today()).find(x => x.id === b.id), v = x?.opts[b.i]; if (!x || x.lock || !v) return false; const id = `pick:${x.id}:${me()}`, had = t.pick.find(p => p.id === id)?.v; t.pick = t.pick.filter(p => p.id !== id); if (had !== v) t.pick.push({ id, bet: x.id, by: me(), v }); }); },
+  luckDraw() { ls(luckKey(), today() + T().me); shook = Date.now(); navigator.vibrate?.([30, 60, 30, 60, 60]); render(); },
   qDraw: () => act(t => { if (myQ(t)) return false; t.quest.push({ id: `quest:${today()}:${me()}`, d: today(), by: me(), t: drawOne(t) }); }), qSwap: () => act(t => { const q = myQ(t); if (!q || q.ok || q.sw) return false; q.t = drawOne(t, q.t); q.sw = true; }, '換好了，這張不能再換'),
   snapDel: b => act(t => { t.snap = t.snap.filter(s => s.id !== b.id); }, '已刪除'), async snapRoll() { toast('正在拼圖'); const b = await drawRoll(), n = cleanName(T().name) + ' 同一刻.png', f = new File([b], n, { type: 'image/png' }); if (navigator.canShare?.({ files: [f] })) try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } download(n, b); toast('長圖已下載'); },
   paperAt(b) { U.pd = b.v; location.hash = 'paper'; }, paperAll: () => printHtml(PL.bookHtml(T(), PL.issues(T(), today()).map(paperOf), img), '日報'),
@@ -1135,10 +1163,10 @@ Object.assign(A, {
   filmSave: () => download(U.film.file.name, U.film.blob), filmShare: () => navigator.share({ files: [U.film.file] }).catch(() => {}),
   async filmMake() {
     const t = T(), k = filmKind(t), f = U.film = { on: true, stop: new AbortController(), cv: document.createElement('canvas'), ctx: null }; try { f.ctx = new (window.AudioContext || window.webkitAudioContext)(); f.ctx.resume(); } catch { /* 沒有聲音也能做 */ } render(); scrollTo(0, 0);
-    const base = { ...sceneNow(), pm: false, alt: 26 }, trip = t.days.flatMap(d => d.items).find(i => i.tr?.length)?.tr[0] || '', ride = k === 'soon' && t.flights.length ? 'plane' : rideOf(trip), who = await Promise.all(t.members.map(async m => { if (m.a) try { const b = await loadImg(m.a), c = Object.assign(document.createElement('canvas'), { width: 80, height: 80 }), z = 80 / Math.min(b.width, b.height); c.getContext('2d').drawImage(b, 40 - b.width * z / 2, 40 - b.height * z / 2, b.width * z, b.height * z); return { img: c.toDataURL('image/jpeg', .8) }; } catch { /* 頭像讀不到就用圖示 */ } return { t: m.e || (m.n || '?')[0] }; }));
+    const base = { ...sceneNow(), pm: false, alt: 26, arc: .3 }, trip = t.days.flatMap(d => d.items).find(i => i.tr?.length)?.tr[0] || '', ride = k === 'soon' && t.flights.length ? 'plane' : rideOf(trip), who = await Promise.all(t.members.map(async m => { if (m.a) try { const b = await loadImg(m.a), c = Object.assign(document.createElement('canvas'), { width: 80, height: 80 }), z = 80 / Math.min(b.width, b.height); c.getContext('2d').drawImage(b, 40 - b.width * z / 2, 40 - b.height * z / 2, b.width * z, b.height * z); return { img: c.toDataURL('image/jpeg', .8) }; } catch { /* 頭像讀不到就用圖示 */ } return { t: m.e || (m.n || '?')[0] }; }));
     const day = (r, places = []) => SC.layers({ ...base, places, wx: base.wx === 'fog' || base.wx === 'storm' ? 'cloud' : base.wx, time: 'day', ride: r }, who);
     try {
-      const blob = await FM.make({ canvas: f.cv, ctx: f.ctx, signal: f.stop.signal, scenes: filmPlan(t), seed: t.id, days: t.days.map(d => d.title), snow: base.wx === 'snow' || base.land === 'snow', front: day(ride), ride: day, last: SC.layers({ ...base, wx: 'clear', alt: 2, time: k === 'soon' ? 'dawn' : 'dusk', ride: k === 'soon' ? 'car' : ride }, who), load: loadImg, stamp: ST.stampSvg, tile: EXT.tile,
+      const blob = await FM.make({ canvas: f.cv, ctx: f.ctx, signal: f.stop.signal, scenes: filmPlan(t), seed: t.id, days: t.days.map(d => d.title), snow: base.wx === 'snow' || base.land === 'snow', front: day(ride), ride: day, last: SC.layers({ ...base, wx: 'clear', alt: 2, arc: k === 'soon' ? .06 : .94, time: k === 'soon' ? 'dawn' : 'dusk', ride: k === 'soon' ? 'car' : ride }, who), load: loadImg, stamp: ST.stampSvg, tile: EXT.tile,
         tick: p => { const b = $('#filmBar'), m = $('#filmMsg'); if (b) b.style.width = p * 100 + '%'; if (m) m.textContent = `製作中 ${Math.round(p * 100)}%`; } });
       if (U.film !== f || !blob) return; if (!blob.size) throw new Error('空的影片'); f.on = false; f.ctx?.close().catch(() => {}); f.blob = blob; f.file = new File([blob], cleanName(t.name) + (k === 'soon' ? ' 預告片' : ' 回憶影片') + (/mp4/.test(blob.type) ? '.mp4' : '.webm'), { type: blob.type }); f.url = URL.createObjectURL(blob); f.share = !!navigator.canShare?.({ files: [f.file] }); render(); toast('影片做好了');
     } catch (e) { console.warn('影片', e); if (U.film === f) { stopFilm(); render(); toast('影片沒有做成功，請再試一次'); } }

@@ -27,6 +27,14 @@ export function ideas(T) {
   if (T.budget) put('最後會超出預算嗎？', ['會', '剛剛好', '還有剩'], T.end); return out;
 }
 
+/* ── 今日運勢：用旅程、日期和人算出來，不用存，每支手機看到的都一樣 ── */
+export function luck(T, id, d, L, cold) {
+  const n = L.line.length, used = new Set(), h = k => hash([T.id, id, d, k].join()), pick = (a, k) => a[h(k) % a.length]; let at = 0;
+  for (const m of T.members.map(m => m.id).sort()) { at = hash(T.id + m) % n; while (used.has(at)) at = (at + 1) % n; used.add(at); if (m === id) break; }   // 每個人從不同的句子開始，同一天就不會撞在一起
+  let r = h('rank') % L.rank.reduce((s, x) => s + x[1], 0); const rank = L.rank.find(x => (r -= x[1]) < 0);
+  return { rank: rank[0], bg: rank[2], line: L.line[(at + diffDay('2020-01-01', d) * 7) % n], color: pick(L.color, 'color'), item: pick(L.item.filter(x => !x[1] || x[1] === 'cold' && cold), 'item')[0], hour: 9 + h('hour') % 12 };
+}
+
 /* ── 祕密任務：每人每天一張，晚上公布 ── */
 export const REVEAL = 21 * 60;   // 晚上九點公布
 export function draw(T, list, rnd, { cold, car, here = [], not } = {}) {
