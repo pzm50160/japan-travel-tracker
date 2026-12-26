@@ -34,6 +34,8 @@ nav a.on svg{fill:var(--yellow)}
 nav a.on span{border-bottom:3px solid var(--coral)}
 nav button svg{width:58px;height:58px;padding:13px;margin-top:-30px;background:var(--coral);border:var(--line);border-radius:50%;stroke-width:3.4}
 nav a{position:relative}nav .cnt{position:absolute;top:5px;left:calc(50% + 7px);min-width:21px;padding:0 5px;border:2px solid var(--paper);border-radius:999px;background:#a8331f;color:#fff;font-style:normal;font-size:13px;line-height:18px;text-align:center}
+.roadmail{margin-top:24px}
+.card.pushcard{margin-bottom:20px;background:var(--sky-l)}.pushcard .row{margin-top:10px}
 .card.votebar{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding:10px 14px;color:var(--ink);text-decoration:none;background:var(--yellow-l)}.votebar .g{flex:1;min-width:0}.votebar b,.votebar small{display:block;overflow-wrap:anywhere}.votebar b{font-size:18px}.votebar small{color:var(--soft);font-size:14px;margin-top:2px}.li small .todo{color:var(--bad)}
 /* 共用元件 */
 .card{background:var(--card);border:var(--line);border-radius:20px;box-shadow:4px 4px 0 var(--ink);overflow:hidden}

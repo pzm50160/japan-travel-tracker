@@ -145,12 +145,12 @@ const V = {
     const dy = X.daily(t, d), dyT = dy == null ? '' : `<span class="soft num" style="display:block">${left > 0 ? '平均每天 ' + nt(dy) : dy >= 0 ? '今天還能花 ' + nt(dy) : '今天超過 ' + nt(-dy)}</span>`, boxes = x => `<section class="two">${x || `<div class="card">已花費<b class="num" data-n="all">${a1}</b><span class="soft num">${a2 ? a2 + '・' : ''}${all.length} 筆</span></div>`}${bud ? `<div class="card">${bud < used ? '超出預算' : '預算剩下'}<b class="num ${bud < used ? 'neg' : ''}" data-n="bud${bud < used}">${b1.replace('−', '')}</b><span class="soft">已用 ${pct}%${b2 ? '・' + b2.replace('−', '') : ''}</span>${dyT}</div>` : '<div class="card">預算<b>還沒設定</b><span class="soft">在「旅程與成員」填</span></div>'}</section>`;
     const spent = all.filter(e => e.date === d).sort(C.byOrder);
     const before = `<section><h2>出發前還要做 <a class="btn sm" href="#todo">${todo.length ? '全部 ' + todo.length + ' 項' : '待辦清單'}</a></h2>${todo.length ? `<div class="card pad">${todo.slice(0, 4).map(i => ck(i)).join('')}</div>` : '<div class="empty">目前沒有待辦</div>'}</section>`;
-    if (!day) return `${warnBars(d)}<section class="card">${art}<div class="pad">${left > 0 ? `<p>距離出發</p><p class="big num">${left} 天</p>` : '<p class="big">旅程已結束</p>'}<p>${range(t.start, t.end)}，共 ${C.nDays(t)} 天・${t.members.length} 人</p></div></div></section>${voteBar()}${quick()}${playBar()}${agoCard()}${hereCard(left > 0)}${left === 1 ? eveCard(t, d, null) : ''}${mine(t)}${mem}
+    if (!day) return `${warnBars(d)}<section class="card">${art}<div class="pad">${left > 0 ? `<p>距離出發</p><p class="big num">${left} 天</p>` : '<p class="big">旅程已結束</p>'}<p>${range(t.start, t.end)}，共 ${C.nDays(t)} 天・${t.members.length} 人</p></div></div></section>${voteBar()}${quick()}${pushCard()}${playBar()}${agoCard()}${hereCard(left > 0)}${left === 1 ? eveCard(t, d, null) : ''}${mine(t)}${mem}
       ${left > 0 ? before : ''}
       ${t.flights[0] && left > 0 ? `<section><h2>第一段航班</h2>${flight(t.flights[0])}</section>` : ''}${boxes()}${spent.length ? `<section><h2>今天的花費 <a class="btn sm" href="#money">全部紀錄</a></h2><div class="card" style="padding:0 16px">${spent.map(e => expRow(e)).join('')}</div></section>` : ''}`;
     const up = C.nextUp(t, d, nowMin()), nx = up?.item, ck2 = C.clock(day.items), td = all.filter(e => e.date === d).sort(C.byOrder), h = stayOf(t, d), s = nx?.spot && t.spots[nx.spot], [c1, c2] = two(td);
     const tmr = up?.date === C.addDay(d, 1), nxt = nx ? `<p>${up.date > d ? '明天第一站' : '下一站'}・${esc(nx.t)}</p><h3>${esc(nx.txt)}</h3><p class="soft">${esc(nx.sub)}</p><div class="row" style="margin-top:10px">${s ? `<a class="btn y" target="_blank" rel="noopener" href="${esc(mapOf(s))}">導航</a>${s.mc ? `<button class="btn" data-a="copy" data-v="${esc(s.mc)}">複製 MapCode</button>` : ''}` : ''}${ro() ? '' : `<button class="btn" data-a="addFrom" data-id="${esc(nx.id)}">在這裡記帳</button>`}</div>` : '';
-    return `${warnBars(d)}<section class="card">${art}<div class="pad"><p>${day.pre ? `行前，${left === 1 ? '明天' : left + ' 天後'}出發` : `${C.dayNo(t, day)}，共 ${C.nDays(t)} 天`}・${t.members.length} 人・${md(d)}（${wd(d)}）${now()}</p><h1>${esc(day.title || t.name)}</h1>${wxLine(d)}${sunCard(d)}</div></div></section>${voteBar()}${quick()}${playBar()}${hereCard(true)}${mine(t)}${day.pre && todo.length ? before : ''}
+    return `${warnBars(d)}<section class="card">${art}<div class="pad"><p>${day.pre ? `行前，${left === 1 ? '明天' : left + ' 天後'}出發` : `${C.dayNo(t, day)}，共 ${C.nDays(t)} 天`}・${t.members.length} 人・${md(d)}（${wd(d)}）${now()}</p><h1>${esc(day.title || t.name)}</h1>${wxLine(d)}${sunCard(d)}</div></div></section>${voteBar()}${quick()}${pushCard()}${playBar()}${hereCard(true)}${mine(t)}${day.pre && todo.length ? before : ''}
       ${tmr ? eveCard(t, d, up, `<div class="next pad">${nxt}</div>`) : (nx ? `<section class="card next pad">${nxt}</section>` : '') + eveCard(t, d, up)}
       ${boxes(`<div class="card">今天花費<b class="num" data-n="day">${c1}</b><span class="soft num">${c2 ? c2 + '・' : ''}${td.length} 筆</span></div>`)}
       ${todayStamps(t, d)}
@@ -337,7 +337,7 @@ function render(top) {
     if (f === 'q' && v === 'money' && !top) $('#list').innerHTML = expList(); else if (['tq', 'fq', 'cA', 'cB'].includes(f) && !top) { /* 正在打字，不要搶焦點 */ } else { move(v); $('#app').innerHTML = html; keepMoving(); rollNums(); }
     lastHtml = html; const s = $('.days'), b = s?.querySelector('[aria-pressed=true]'); if (b) s.scrollLeft = b.offsetLeft - s.offsetLeft - 90;
   }
-  if (v === 'now') loadNow(); if (v === 'now' || v === 'today') loadWarn(); if (v === 'backup') loadBackup(); if (v === 'push') loadPush(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
+  if (v === 'now') loadNow(); if (v === 'now' || v === 'today') loadWarn(); if (v === 'backup') loadBackup(); if (v === 'push' || v === 'today') loadPush(); if (v === 'map') showMap(); else map?.stop(); if (v === 'film') showFilm(); else if (U.film?.on) stopFilm('離開畫面，影片就停止製作了');
   if (top) scrollTo(0, 0);
 }
 
@@ -1085,13 +1085,19 @@ async function drawRoll() {
 /* ── 手機通知 ── */
 const PS = { s: '', busy: false }; let goTrip = '', told2 = 0;
 const quiet = () => Promise.race([PU.turnOff(), new Promise(r => setTimeout(r, 4000))]).catch(() => { /* 沒網路就算了，手機已經不收 */ });   // 登出前關掉，下一個人才不會收到上一個人的通知
-async function loadPush() { const s = await PU.state(user.id); if (s !== PS.s) { PS.s = s; if (view() === 'push') render(); } }
+async function loadPush() { const s = await PU.state(user.id); if (s !== PS.s) { PS.s = s; if (['push', 'today'].includes(view())) render(); } }
 // 告訴雲端每天在哪個市町村，晚上才查得到明天的警報。十分鐘看一次，有變才會真的送出
 async function tellPlaces(now) {
   if (!has() || !user || !navigator.onLine || !now && Date.now() - told2 < 6e5 || await PU.state(user.id) !== 'on') return; told2 = Date.now(); const t = T(), files = {}, l = [], seen = {};
   if (inJP() && !t.archived && PU.prefOn('warn')) for (const d of t.days.filter(d => d.date >= today())) { const a = d.area || '', p = wxFor(a); if (!p) continue; const k = awKey(p); try { const w = k in seen ? seen[k] : seen[k] = await townOf(p, files); if (w?.f) l.push({ d: d.date, n: a || W.nameOf(w.m.m, w.codes), office: w.f, codes: w.codes }); } catch { return; /* 查不到就保留上次存的，下次再試 */ } }
   await PU.save(user.id, { [t.id]: l }).catch(e => console.warn(e));
 }
+// 首頁提醒：手機規定要本人按一次「允許」，所以請還沒開的人在這裡按。說過不用、自己關掉、被手機擋住、旅程結束都不再提
+function pushCard() {
+  if (!['off', 'home'].includes(PS.s) || ls('push_no') === user.id || T().archived || today() > T().end) return ''; const dis = PS.busy ? 'disabled' : '';
+  return `<section class="card pad pushcard"><h3>旅程有事，手機會通知你</h3><p class="soft">${PS.s === 'home' ? 'iPhone 要先把這個網頁加入主畫面才收得到' : '同一刻、等你投票、氣象警報。晚上十點到早上七點不會吵你'}</p><div class="row">${PS.s === 'home' ? '<a class="btn y" href="#push">看怎麼做</a>' : `<button class="btn y" data-a="pushOn" ${dis}>${PS.busy ? '正在開啟' : '開啟通知'}</button>`}<button class="btn" data-a="pushNo" ${dis}>不用了</button></div></section>`;
+}
+const roadMail = () => !has() || !inJP() || !wxList(T()).some(PU.ROADMAIL.covers) ? '' : `<section class="roadmail"><h2>封路通知信</h2><div class="card pad"><p>App 不會通知封路。北海道開發局有免費的通知信，國道和高速公路封閉、解除時會寄給你。</p><ol class="steps"><li>按「寄登記信」，空白的信直接寄出去</li><li>幾分鐘後收到回信，打開裡面的網址</li><li>選「よく使われる経路」（常走路線），填出發地和目的地</li></ol><p class="soft">信是日文的。北海道道、市區道路不在裡面，開車前還是要看「當地現況」的「查道路封閉」。</p><div class="row" style="margin-top:10px"><a class="btn y" href="mailto:${PU.ROADMAIL.to}">寄登記信</a><a class="btn" target="_blank" rel="noopener" href="${PU.ROADMAIL.page}">官方說明</a></div></div></section>`;
 const pushDo = f => async b => { if (PS.busy) return; PS.busy = true; render(); try { await f(b); } catch (e) { toast(e.message); } PS.busy = false; PS.s = await PU.state(user.id); render(); };
 V.push = () => {
   const s = PS.s, dis = PS.busy ? 'disabled' : '', say = (h, p) => `<section class="card pad" style="background:var(--yellow-l)"><h3>${h}</h3>${p}</section>`, kinds = b => `<section><h2>會通知什麼</h2><div class="card pad">${PU.KINDS.map(([k, n, x]) => `<div class="li"><div class="g">${n}<small>${x}</small></div>${b ? `<button class="btn sm${PU.prefOn(k) ? ' y' : ''}" data-a="pushSet" data-v="${k}" aria-pressed="${PU.prefOn(k)}" aria-label="${n}" ${dis}>${PU.prefOn(k) ? '開' : '關'}</button>` : ''}</div>`).join('')}</div><p class="soft" style="margin-top:12px">晚上十點到早上七點不會吵你。記帳不會通知。</p></section>`;
@@ -1102,10 +1108,10 @@ V.push = () => {
     denied: say('通知被手機擋住了', '<p>到手機的設定，找到這個 App 或瀏覽器，把「通知」打開，再回來這裡。</p>'),
     off: `<button class="btn main wide" data-a="pushOn" style="margin-bottom:18px" ${dis}>${PS.busy ? '正在開啟' : '開啟通知'}</button>` + kinds(),
     on: `<section class="card pad" style="background:var(--green-l)"><h3>這支手機會收到通知</h3><button class="btn" data-a="pushTest" style="margin-top:10px" ${dis}>傳一則測試通知</button></section>` + kinds(1) + `<button class="btn wide" data-a="pushOff" ${dis}>關閉這支手機的通知</button>`
-  })[s];
+  })[s] + roadMail();
 };
 Object.assign(A, {
-  pushOn: pushDo(async () => { await PU.turnOn(user.id); toast('通知開好了'); tellPlaces(1); }), pushOff: pushDo(async () => { await PU.turnOff(); toast('這支手機不再收通知'); }),
+  pushOn: pushDo(async () => { await PU.turnOn(user.id); toast('通知開好了'); tellPlaces(1); }), pushOff: pushDo(async () => { await PU.turnOff(); ls('push_no', user.id); toast('這支手機不再收通知'); }), pushNo() { ls('push_no', user.id); render(); toast('想開的時候，到「更多」的「通知」'); },
   pushSet: pushDo(async b => { await PU.toggle(user.id, b.v); if (b.v === 'warn') tellPlaces(1); }), pushTest: pushDo(async () => { await PU.test(); toast('送出了，幾秒內會跳出來'); })
 });
 
@@ -1277,10 +1283,10 @@ sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {   // 不能在這個回�
   if (ev === 'PASSWORD_RECOVERY') sheet('one', { title: '設定新密碼', label: '新密碼（至少 6 個字）', v: '', type: 'password', x: 'autocomplete="new-password"', btn: '儲存', async fn(v) { if (v.length < 6) return fail('密碼至少 6 個字'); const { error } = await sb.auth.updateUser({ password: v }); if (error) return fail(authZh(error.message)); toast('密碼已更新'); return true; } });
 }, 0));
 // 點通知打開 App：直接到那趟旅程的那一頁
-{ const g = new URLSearchParams(location.search).get('trip'); if (/^[\w-]{1,60}$/.test(g || '')) { goTrip = g; history.replaceState(null, '', location.pathname + location.hash); } }
+{ const q = new URLSearchParams(location.search), g = q.get('trip'); if (/^[\w-]{1,60}$/.test(g || '')) { goTrip = g; U.na = q.get('area') || U.na; history.replaceState(null, '', location.pathname + location.hash); } }
 const came = grab(), u0 = savedUser(); if (u0) enter(u0); else if (came) direct(); else render(1);   // 先用手機裡記住的登入資料，沒網路也能打開
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { const ask = () => navigator.onLine && r.active.postMessage('check'); setTimeout(ask, 3000); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && ask()); }).catch(e => console.warn(e));
-  navigator.serviceWorker.addEventListener('message', async e => { if (e.data?.go) { const { trip, hash } = e.data.go; if (!user || !sync || U.going) return; if (dlg.open) close(); if (trip && trip !== sync.id) await openTrip(trip); if (V[hash]) location.hash = hash; return render(1); } if (e.data !== 'new') return; newer = true; render(); toast('有新版本', () => location.reload(), '更新'); });
+  navigator.serviceWorker.addEventListener('message', async e => { if (e.data?.go) { const { trip, hash, area } = e.data.go; if (!user || !sync || U.going) return; if (dlg.open) close(); if (trip && trip !== sync.id) await openTrip(trip); if (area) U.na = area; if (V[hash]) location.hash = hash; return render(1); } if (e.data !== 'new') return; newer = true; render(); toast('有新版本', () => location.reload(), '更新'); });
 }

@@ -1,6 +1,8 @@
 // 手機通知的手機端：能不能收、開啟、關閉、把設定存到雲端。什麼時候通知誰由 supabase/functions/push 決定。
 import { sb } from './api.js';
-export const KINDS = [['snap', '同一刻到了', '旅程中每天一次'], ['vote', '有地方等你投票', '旅伴新增想去的地方時'], ['warn', '明天有氣象警報', '前一天晚上七點到十點，只有日本'], ['quest', '祕密任務公布', '旅程中晚上九點'], ['end', '拆信和頒獎典禮', '旅程最後一天早上九點']];
+export const KINDS = [['snap', '同一刻到了', '旅程中每天一次'], ['vote', '有地方等你投票', '旅伴新增想去的地方時'], ['warn', '氣象警報', '前一晚提醒明天的，當天有新的馬上提醒（只有日本）'], ['quest', '祕密任務公布', '旅程中晚上九點'], ['end', '拆信和頒獎典禮', '旅程最後一天早上九點']];
+// 封路：道路資訊網站不准轉載、也沒有給程式用的資料，所以請大家登記官方的通知信。北海道開發局的固定地址，只管北海道的國道和高速公路
+export const ROADMAIL = { to: 'reg@r.hdb.hkd.mlit.go.jp', page: 'https://www.road-info-prvs.mlit.go.jp/announce/as/', covers: p => p.lat > 41.3 && p.lon > 139.3 };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } }, json = (k, or) => { try { return JSON.parse(ls(k)) ?? or; } catch { return or; } };
 const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, apple = () => /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1, home = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const reg = () => navigator.serviceWorker.ready, sub = async () => can() ? (await reg()).pushManager.getSubscription() : null, off = () => json('push_off', {});

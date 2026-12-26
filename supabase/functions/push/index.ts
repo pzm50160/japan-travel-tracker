@@ -64,10 +64,11 @@ function local(at, tz) {   // 那支手機現在是幾月幾日、幾點幾分
 }
 const addDay = (d, n) => new Date(Date.parse(d + 'T00:00Z') + n * 864e5).toISOString().slice(0, 10), on = (s, k) => s.prefs?.[k] !== false;
 const tripsOf = (S, s) => S.ut.filter(u => u.user_id === s.user_id && u.member_id).map(u => [S.trips.find(t => t.id === u.trip_id), u.member_id]).filter(([t]) => t && !t.archived);
-const tomorrow = (S, s, d) => (s.places || []).filter(p => p.d === addDay(d, 1) && p.office && tripsOf(S, s).some(([t]) => t.id === p.trip));
-// 前一天晚上七點到十點，每半小時查一次警報；回傳要查哪些氣象台
+const placesOn = (S, s, d) => (s.places || []).filter(p => p.d === d && p.office && tripsOf(S, s).some(([t]) => t.id === p.trip));
+// 白天每十分鐘查今天在的地方，前一天晚上七點到十點每半小時查明天要去的地方；回傳要查哪些氣象台
 export function offices(S, at) {
-  return [...new Set(S.subs.flatMap(s => { const n = local(at, s.tz); return !n || !on(s, 'warn') || n.min < EVE || n.min >= NIGHT || n.min % 30 > 1 ? [] : tomorrow(S, s, n.d).filter(p => !S.sent.has(`${s.endpoint}|warn:${p.trip}:${p.d}`)).map(p => p.office); }))];
+  return [...new Set(S.subs.flatMap(s => { const n = local(at, s.tz); if (!n || !on(s, 'warn') || n.min < DAY || n.min >= NIGHT) return [];
+    return [...n.min % 10 > 1 ? [] : placesOn(S, s, n.d), ...n.min < EVE || n.min % 30 > 1 ? [] : placesOn(S, s, addDay(n.d, 1)).filter(p => !S.sent.has(`${s.endpoint}|warn:${p.trip}:${p.d}`))].map(p => p.office); }))];
 }
 export function due(S, at) {
   const out = [];
@@ -84,8 +85,11 @@ export function due(S, at) {
       if (on(s, 'quest') && trip && min >= REVEAL && min < NIGHT && docs('quest').some(q => q.d === d && q.by !== me)) put([`quest:${t.id}:${d}`], 3 * 3600, say('quest', '祕密任務公布了', '看看大家今天偷偷做了什麼'));
       if (on(s, 'end') && d === t.end_date && min >= OPEN && min < NIGHT) { const n = docs('cap').filter(c => !c.to || c.to === me).length; put([`end:${t.id}`], 12 * 3600, say(n ? 'cap' : 'award', '旅程最後一天', [n && `有 ${n} 封信可以拆了`, '頒獎典禮可以開始了'].filter(Boolean).join('，'))); }
     }
-    if (on(s, 'warn') && min >= EVE && min < NIGHT) for (const p of tomorrow(S, s, d)) {
-      const l = (S.warn[p.office] && W.alerts(S.warn[p.office], p.codes || [], at) || []).filter(a => a.lv >= 30); if (l.length) put([`warn:${p.trip}:${p.d}`], 6 * 3600, { title: `明天要去的${p.n}有警報`, body: l.map(a => a.n).join('、') + '。點開看該怎麼做', hash: 'now', trip: p.trip });
+    if (on(s, 'warn') && calm) {
+      const find = p => (S.warn[p.office] && W.alerts(S.warn[p.office], p.codes || [], at) || []).filter(a => a.lv >= 30), warn = (keys, ttl, title, p, l) => put(keys, ttl, { title, body: l.map(a => a.n).join('、') + (l.some(a => ['snow', 'blizzard', 'wind'].includes(a.k)) ? '。開車前先查有沒有封路' : '。點開看該怎麼做'), hash: 'now', trip: p.trip, area: p.n, tag: keys[0] });
+      // 當天：同一種只講一次，變得更嚴重才再講
+      for (const p of placesOn(S, s, d)) { const key = (a, lv = a.lv) => `now:${p.trip}:${d}:${a.k}${lv}`, l = find(p).filter(a => ![30, 40, 50].some(lv => lv >= a.lv && S.sent.has(`${s.endpoint}|${key(a, lv)}`))); if (l.length) warn(l.map(a => key(a)), 3 * 3600, `今天所在的${p.n}有警報`, p, l); }
+      if (min >= EVE) for (const p of placesOn(S, s, addDay(d, 1))) { const l = find(p); if (l.length) warn([`warn:${p.trip}:${p.d}`], 6 * 3600, `明天要去的${p.n}有警報`, p, l); }
     }
   }
   return out;
