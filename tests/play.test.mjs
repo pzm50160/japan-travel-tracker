@@ -28,6 +28,29 @@ test('出題靈感從行程來：有流冰就問流冰、有設預算才問預�
   const one = P.ideas(make([ice]))[0]; assert.ok(one.opts.length >= 2); assert.ok(!q(make([ice, ['bt9', 'bet', { by: 'a', ...one }]])).includes(one.q)); assert.ok(P.ideas(make()).some(x => x.opts.join() === '甲,乙,丙'), '有一題的選項是旅伴');
 });
 
+/* 每天的紀錄（回憶錄用） */
+const D1 = '2027-02-10', D2 = '2027-02-11', D3 = '2027-02-12', all = (T, me = 'a', d = D3, m = 1300) => P.daybook(T, me, d, m), rowsOf = (b, k) => b.find(x => x.k === k)?.rows || [], said = b => b.flatMap(x => x.rows).map(r => [r.x, r.s].filter(Boolean).join('｜')).join('\n');
+test('每天的紀錄：一天裡發生的每一種事都在，照時間排，天氣放最前面', () => {
+  const T = make([['day:' + D1, 'day', { title: '看流冰', area: '網走' }], ['i1', 'item', { d: D1, o: 1, t: '09:00', txt: '搭船' }], ['stamp:s', 'stamp', { n: '流冰船', d: D1, by: 'a', t: '09:30', ph: PH }], ['dy1', 'diary', { d: D1, by: 'b', txt: '好冷', ph: [PH] }], ['snap:' + D1 + ':a', 'snap', { d: D1, by: 'a', t: '13:05', ph: PH }],
+    ['quest:' + D1 + ':a', 'quest', { d: D1, by: 'a', t: '拍狐狸', ok: true }], ['stamp:x_q:' + D1 + ':a', 'stamp', { n: '拍狐狸', d: D1, by: 'a', t: '15:00', ph: PH + '?q' }], ['luck:' + D1 + ':b', 'luck', { d: D1, by: 'b', t: '08:00', rank: '大吉', line: '今天會遇到好事' }],
+    ['bt1', 'bet', { by: 'a', q: '看得到流冰嗎', opts: ['看得到', '看不到'], ans: '看得到', ad: D1 }], ['pick:bt1:b', 'pick', { bet: 'bt1', by: 'b', v: '看得到' }], ['g1', 'game', { name: '大老二', players: [{ id: 'p1', ref: 'a' }, { id: 'p2', n: '路人' }] }], ['r1', 'round', { g: 'g1', date: D1, s: { p1: 30, p2: -30 } }],
+    ['st1', 'settle', { from: 'a', to: 'b', amt: 500, date: D1 }], ['poll:w1', 'poll', { d: D1, to: D2, t: '流冰館', by: 'c', v: [{ by: 'a' }, { by: 'b', v: 'no', say: '太遠' }] }], ['sky:' + D1, 'sky', { d: D1, c: 73, hi: -2, lo: -12, s: 3, cm: 15, w: ['大雪警報'] }]], [row('拉麵', 1000, { time_min: 750, store: '麵屋', notes: '好吃' })]);
+  const b = all(T), day = b.find(x => x.k === D1), s = said(b); assert.equal(day.no, '第 1 天'); assert.equal(day.title, '看流冰'); assert.deepEqual(day.plan, ['09:00 搭船']); assert.deepEqual(day.rows.map(r => r.k), ['sky', 'luck', 'stamp', 'exp', 'snap', 'quest', 'poll', 'bet', 'game', 'settle', 'diary'], '有時間的照時間，沒時間的排後面');
+  for (const x of ['−2°', '−12°', '新雪 3 公分', '積雪 15 公分', '大雪警報', '乙搖到大吉', '今天會遇到好事', '流冰船', '拉麵', 'NT$200', '麵屋', '好吃', '拍狐狸', '流冰館', '2/11', '不想去：乙', '太遠', '看得到流冰嗎', '猜對的是乙', '大老二', '甲 +30', '路人 −30', '甲給乙 NT$500', '好冷']) assert.ok(s.includes(x), x + '\n' + s);
+  assert.deepEqual(day.rows.find(r => r.k === 'quest').ph, [PH + '?q']); assert.equal(day.rows.filter(r => /拍狐狸/.test(r.x)).length, 1, '任務的章和任務不重複列');
+});
+test('每天的紀錄：還不能公布的不會提前洩漏——旅伴的任務、還沒拆的信、指定給別人的信', () => {
+  const T = make([['quest:' + D3 + ':b', 'quest', { d: D3, by: 'b', t: '祕密內容' }], ['quest:' + D1 + ':b', 'quest', { d: D1, by: 'b', t: '昨天的' }], ['cap:1', 'cap', { by: 'a', txt: '給大家的話' }], ['cap:2', 'cap', { by: 'b', to: 'a', txt: '悄悄話' }], ['bt1', 'bet', { by: 'a', q: '還沒公布的題目', opts: ['1', '2'] }]]);
+  const noon = said(all(T, 'a', D3, 720)); assert.doesNotMatch(noon, /祕密內容/); assert.match(said(all(T, 'a', D3, P.REVEAL)), /祕密內容｜沒有完成/); assert.match(noon, /昨天的｜沒有完成/); assert.doesNotMatch(noon, /悄悄話|還沒公布/, '回憶錄會傳給別人看，指定收信人的信不放'); assert.match(noon, /給大家的話/); assert.doesNotMatch(said(all(T, 'a', D2)), /給大家的話/);
+});
+test('每天的紀錄：出發前和回家後的帳也收得到；還沒到的日子不列；什麼都沒有就是空的', () => {
+  const T = make([['i9', 'item', { d: D3, o: 1, t: '10:00', txt: '搭飛機' }]], [row('機票', 9000, { date: '2027-01-05' }), row('洗照片', 100, { date: '2027-02-20' })]); const b = all(T, 'a', '2027-02-21'); assert.deepEqual(b.map(x => x.k), ['pre', D3, 'post']); assert.match(rowsOf(b, 'pre')[0].x, /1\/5.*機票/); assert.match(rowsOf(b, 'post')[0].x, /2\/20.*洗照片/);
+  assert.deepEqual(all(T, 'a', D1).map(x => x.k), ['pre']); assert.deepEqual(all(make()), []);
+});
+test('每天的紀錄：備份檔帶得走搖籤、天氣和投票結果，換成新的旅伴編號', () => {
+  const T = make([['luck:' + D1 + ':b', 'luck', { d: D1, by: 'b', rank: '吉' }], ['sky:' + D1, 'sky', { d: D1, c: 73 }], ['poll:w1', 'poll', { d: D1, t: '館', v: [{ by: 'b' }] }]]), f = BK.make(T); let i = 0; const o = BK.open(f, { me: 'a', user: 'u', uid: () => 'n' + i++ }), nb = o.others.find(m => m.name === '乙').id, get = k => o.docs.find(d => d.kind === k); assert.equal(get('luck').id, `luck:${D1}:${nb}`); assert.equal(get('luck').data.by, nb); assert.equal(get('poll').data.v[0].by, nb); assert.ok(get('sky'));
+});
+
 /* 今日運勢 */
 test('運勢：同一天每支手機看到的都一樣；每天換；兩個星期內同一個人不會抽到一樣的話，旅伴也不會同一天撞在一起', () => {
   const T = make(), ds = Array.from({ length: 14 }, (_, i) => C.addDay('2027-02-10', i)), l = id => ds.map(d => P.luck(T, id, d, LUCK)); assert.deepEqual(l('a'), l('a')); assert.deepEqual(P.luck(make([], [], 'b'), 'a', ds[0], LUCK), l('a')[0], '在別人手機上看也一樣');
@@ -46,7 +69,7 @@ test('抽任務：不會抽到這趟抽過的；冬天才有雪地任務、有�
 });
 test('每一題都能用照片證明，沒有只能自己說了算的；題目夠三個人玩兩個星期不重複', () => {
   for (const [x, k] of MISSIONS) { assert.match(x, /拍/, x + '：沒有照片就沒辦法證實'); assert.ok(!k || ['cold', 'car', ...PLACES].includes(k), x + '：種類不對，永遠抽不到'); }
-  assert.equal(new Set(MISSIONS.map(m => m[0])).size, MISSIONS.length, '有重複的題目');
+  assert.equal(new Set(MISSIONS.map(m => m[0])).size, MISSIONS.length, '有重複的題目'); assert.ok(MISSIONS.filter(m => m[1] === 'cold').some(m => /印一張臉/.test(m[0]))); assert.ok(MISSIONS.some(m => m[1] === 'car' && /主動說好聽的歌/.test(m[0]) && /停好車/.test(m[0])), '開車時不拍照');
   const T = make(), got = new Set(); for (let i = 0; i < 3 * 14; i++) { const t = P.draw(T, MISSIONS, () => (i * 7 % 10) / 10, {}); got.add(t); T.quest.push({ t }); } assert.equal(got.size, 42, '不靠冬天、開車和特定地點的題目也要夠');
 });
 test('今天要去的地方有專屬任務就先抽；沒有要去就抽不到；被抽過了就抽一般的', () => {

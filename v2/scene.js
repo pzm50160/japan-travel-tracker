@@ -38,6 +38,8 @@ export function decoOf(T, date, min, near = '') {
   const gone = items.filter((_, i) => at[i] != null && at[i] <= min).at(-1) || items[0]; return gone ? hit(kindOf(T, gone)) : '';
 }
 export function nearKind(T, p, max = 3) { let b = null; T.days.forEach(d => d.items.forEach(i => { const q = ll(T.spots[i.spot]), k = q && kindOf(T, i), n = q && dist(p, q); if (k && n <= max && (!b || n < b[0])) b = [n, k]; })); return b?.[1] || ''; }
+// 那天當地有沒有雪可以玩：cm 是現場實際的積雪（查不到給 null），v 是 sceneOf 的結果（看預報，沒有預報就看季節和緯度）
+export const snowy = (cm, v) => v.wx === 'snow' || (cm == null ? v.land === 'snow' : cm >= 1);
 export const pileOf = cm => !(cm >= 1) ? 0 : cm < 30 ? 1 : cm < 80 ? 2 : 3;   // 現場積雪多深，畫成三級
 export function dayScene(T, date, min) {
   const now = min != null, items = T.days.find(d => d.date === date)?.items || [], at = clock(items), beds = new Set(T.hotels.map(h => h.spot)), left = now ? items.filter((_, i) => at[i] == null || at[i] > min) : items, gone = now ? items.filter((_, i) => at[i] != null && at[i] <= min).reverse() : [];

@@ -487,7 +487,7 @@ const SV = {
     U.days[r.date] = true; const ok = await act(t => { t.exps.push(...a); }, a.length > 1 ? `已分成 ${a.length} 筆存好` : '收據已儲存'); if (ok) p.send(); return ok;
   },
   item(d) { if (!d.txt.trim()) return fail('請填要做什麼'); if (!C.canPlan(seen(), d.date)) return fail(`日期要在旅程期間內，最早到出發前 ${C.PRE} 天`); U.day = d.date;
-    return act(t => { const from = t.days.find(x => x.items.some(i => i.id === d.id)), to = C.dayAt(t, d.date), old = from?.items.find(i => i.id === d.id), it = { ...old, id: d.id || uid('i'), ...pickF(d, 't', 'txt', 'sub', 'must', 'tr'), spot: putSpot(t, d) }; if (d.wish) { t.wish = t.wish.filter(w => w.id !== d.wish); t.vote = t.vote.filter(v => v.w !== d.wish); } if (old && from === to && old.t === it.t) to.items[to.items.indexOf(old)] = it; else { if (from) from.items = from.items.filter(i => i !== old); putItem(to, it); } }, '行程已儲存'); },
+    return act(t => { const from = t.days.find(x => x.items.some(i => i.id === d.id)), to = C.dayAt(t, d.date), old = from?.items.find(i => i.id === d.id), it = { ...old, id: d.id || uid('i'), ...pickF(d, 't', 'txt', 'sub', 'must', 'tr'), spot: putSpot(t, d) }; if (d.wish) { const w = t.wish.find(w => w.id === d.wish); if (w) upsert(t.poll, { id: 'poll:' + w.id, d: today(), to: d.date, t: w.t, by: w.by, v: t.vote.filter(v => v.w === w.id).map(v => pickF(v, 'by', 'v', 'say')) }); t.wish = t.wish.filter(w => w.id !== d.wish); t.vote = t.vote.filter(v => v.w !== d.wish); } if (old && from === to && old.t === it.t) to.items[to.items.indexOf(old)] = it; else { if (from) from.items = from.items.filter(i => i !== old); putItem(to, it); } }, '行程已儲存'); },
   day: d => act(t => { Object.assign(t.days.find(x => x.date === U.day), pickF(d, 'title', 'area', 'move'), { tips: d.tips.split('\n').map(x => x.trim()).filter(Boolean) }); }, '已更新'),
   flight(d) { if (!d.no.trim() && !d.from.trim()) return fail('請填班號或出發地'); return act(t => { upsert(t.flights, { id: d.id || uid('f'), ...pickF(d, 'air', 'no', 'date', 'from', 'ft', 'to', 'tt', 'note') }); t.flights.sort((a, b) => ((a.date || '9') + (a.ft || '')).localeCompare((b.date || '9') + (b.ft || ''))); }, '航班已儲存'); },
   hotel(d) { if (!d.sp.name?.trim()) { U.open.sp = true; return fail('請填地點名稱'); } if (!d.from || !(+d.n > 0)) return fail('請填入住日期和晚數'); return act(t => { upsert(t.hotels, { id: d.id || uid('h'), from: d.from, n: Math.round(+d.n), note: d.note.trim(), spot: putSpot(t, d) }); t.hotels.sort((a, b) => (a.from || '9').localeCompare(b.from || '9')); }, '住宿已儲存'); },
@@ -719,17 +719,29 @@ async function realSnow(p) {
   let s = await store.get('jma'); if (!s || Date.now() - s.at > 30 * 864e5) { s = { at: Date.now(), list: X.snowSites(await getJson(EXT.jma + 'const/amedastable.json')) }; store.put('jma', s); }
   const id = X.nearSite(s.list, [p.lat, p.lon]); if (id) for (const f of X.siteFiles(id, Date.now())) { const v = X.snowOf(await getJson(EXT.jma + 'data/point/' + f).catch(() => null)); if (v != null) return v; } return null;
 }
+// 把那天的實際天氣存進旅程，回憶錄用。三小時更新一次；前幾天沒存到的，用手機裡留著的預報補
+let skyBusy = false; const SKY_GAP = 3 * 3600e3;
+async function keepSky() {
+  if (skyBusy || !has() || ro() || dlg.open) return; const t = T(), id = sync.id, d = today(), list = [];
+  for (const { date, area } of t.days) {
+    const p = date <= d && wxFor(area || ''), c = p && WX[wxKey(p)], w = c?.d?.[date], old = t.sky.find(x => x.d === date), live = date === d; if (!w || w.y || (live ? !fresh(c) : old)) continue;
+    const n = live && c.now || {}, a = AW[awKey(p)], ws = live && known(a) ? a.l.filter(x => x.lv >= 30).map(x => x.n) : [], cm = n.snow ?? (n.depth == null ? null : n.depth * 100); if (old && Date.now() - old.at < SKY_GAP && ws.every(x => old.w?.includes(x)) && !(old.e && n.snow != null)) continue;
+    list.push({ id: 'sky:' + date, d: date, n: p.n, c: w.c, hi: w.hi, lo: w.lo, s: w.s, cm: cm == null ? old?.cm : Math.round(cm), e: cm > 0 && n.snow == null, w: [...new Set([...(old?.w || []), ...ws])], at: Date.now() });
+  }
+  if (!list.length) return; skyBusy = true;
+  try { await sync.sync(); if (sync?.id === id && sync.online && !dlg.open) await act(t => list.forEach(x => { if (x.d === d || !t.sky.some(o => o.id === x.id)) upsert(t.sky, x); })); } finally { skyBusy = false; }   // 先同步，旅伴存過的就不重複存
+}
 async function loadWx() {
-  if (!has() || !navigator.onLine) return; let hit = false; const id = sync.id;
+  if (!has() || !navigator.onLine) return; let hit = false; const id = sync.id, jobs = []; for (const p of wxList(T())) WX[wxKey(p)] ||= await store.get(wxKey(p)) || { at: 0, try: 0 }; if (sync?.id !== id) return; keepSky();
   for (const p of wxList(T())) {
     const k = wxKey(p), c = WX[k] ||= await store.get(k) || { at: 0, try: 0 }; const here = T().days.some(d => d.date === today() && (d.area || '') === (p.area || '')); if (c.d) hit = true; if (Date.now() - c.at < (here ? 1 : 3) * 3600e3 || Date.now() - c.try < 300e3) continue; c.try = Date.now();
     const plan = X.wxPlan(T().days.filter(d => (d.area || '') === (p.area || '')).map(d => d.date), today()), d = {}, q = ([s, e], x) => new URLSearchParams({ latitude: p.lat, longitude: p.lon, start_date: s, end_date: e, timezone: 'auto', daily: 'weather_code,temperature_2m_max,temperature_2m_min' + x }).toString();
     let tz = null; const put = (j, y) => (tz = j.utc_offset_seconds ?? tz, j.daily.time).forEach((k, i) => { if (j.daily.temperature_2m_max[i] != null) d[y ? X.addYear(k, y) : k] = { c: j.daily.weather_code[i], hi: j.daily.temperature_2m_max[i], lo: j.daily.temperature_2m_min[i], p: j.daily.precipitation_probability_max?.[i], s: j.daily.snowfall_sum?.[i], y }; });
     try { if (plan.past) put(await getJson(EXT.past + '?' + q(plan.past, '')), plan.years); let cur = null, now = null; if (plan.now) { const j = await getJson(EXT.wx + '?' + q(plan.now, ',precipitation_probability_max,snowfall_sum') + '&current=weather_code,temperature_2m,apparent_temperature,snow_depth'), n = j.current; put(j, 0); cur = n?.weather_code ?? null; if (n?.temperature_2m != null) now = { t: n.temperature_2m, feel: n.apparent_temperature, depth: n.snow_depth }; }
       Object.assign(c, { d, cur, now, tz, at: Date.now() }); store?.put(k, c); hit = true;
-      if (here && now && COUNTRY[T().cur] === COUNTRY.JPY && (now.depth > 0 || now.t < 5)) realSnow(p).then(v => { if (v == null || c.now !== now) return; now.snow = v; store?.put(k, c); if (sync?.id === id) render(); }).catch(() => { /* 用推估的 */ }); } catch { /* 五分鐘後再試 */ }
+      if (here && now && COUNTRY[T().cur] === COUNTRY.JPY && (now.depth > 0 || now.t < 5)) jobs.push(realSnow(p).then(v => { if (v == null || c.now !== now) return; now.snow = v; store?.put(k, c); if (sync?.id === id) render(); }).catch(() => { /* 用推估的 */ })); } catch { /* 五分鐘後再試 */ }
   }
-  if (hit && sync?.id === id) render();
+  if (hit && sync?.id === id) render(); await Promise.all(jobs); if (sync?.id === id) keepSky();
 }
 
 /* ── 當地現況：即時畫面、測站實測、逐時和一週預報 ── */
@@ -841,6 +853,7 @@ const loadTickets = async () => { const pre = `tk:${sync.id}:`, a = []; for (con
 
 /* ── 想去、換算、回憶錄等頁面 ── */
 const findList = () => { const q = U.fq.trim(), r = X.find(T(), q); return !q ? '<p class="soft">可以找行程、地點、帳目、待辦、想去、當地資料和日記；打兩個詞會找同時符合的</p>' : r.length ? `<p class="soft" style="margin-bottom:8px">找到 ${r.length} 項</p><div class="card pad">${r.slice(0, 60).map(x => `<button class="li" data-a="${x.go.a}" ${Object.entries(x.go).filter(([k]) => k !== 'a').map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="tag">${x.kind}</span><div class="g">${esc(x.t)}<small>${esc(x.s)}</small></div></button>`).join('')}</div>` : '<div class="empty"><p>找不到符合的內容</p></div>'; };
+const bookNow = () => PL.daybook(T(), me(), today(), nowMin());
 const wallOf = t => [...t.stamp.filter(s => s.ph).map(s => [s.ph, s.n]), ...t.exps.filter(e => e.photo && !isReceipt(e)).map(e => [e.photo, e.name]), ...t.diary.flatMap(d => (d.ph || []).map(p => [p, md(d.d)])), ...t.snap.map(s => [s.ph, md(s.d) + ' 同一刻'])];
 const diaryOf = t => [...t.diary].sort((a, b) => a.d.localeCompare(b.d));
 Object.assign(V, {
@@ -865,6 +878,7 @@ Object.assign(V, {
       <section class="two">${box('旅行天數', r.days + ' 天')}${box('消費筆數', r.n + ' 筆')}${box('總花費', nt(r.twd))}${box('花最多在', esc(r.cats[0]?.[0] || '—'))}</section>
       <section><h2>旅途日記 ${add('diary', '＋ 寫日記')}</h2>${diaryOf(t).map(d => `<div class="card pad" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1">${md(d.d)}（${wd(d.d)}）・${esc(M(d.by).n)}</span>${d.by === t.me ? edit('diary', d.id, '修改日記') : ''}</div><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(d.txt)}</p>${d.ph?.length ? `<div class="wall">${d.ph.map(p => `<button data-a="photo" data-v="${esc(p)}" aria-label="放大照片"><img src="${esc(img(p))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>`).join('') || '<div class="empty">每天寫一句、放一張照片，回家就是一本回憶錄</div>'}</section>
       <section><h2>回憶文字 ${can && !guest() ? `<button class="btn sm" data-a="memo">${t.memoir ? '修改' : '貼上'}回憶文字</button>` : ''}</h2>${t.memoir ? `<div class="card pad rich">${X.rich(t.memoir)}</div>` : '<div class="empty">可以自己寫，或按下面的「AI 素材」複製給 ChatGPT、Claude 等，再把寫好的文章貼回來</div>'}</section>
+      <section><h2>每天的紀錄</h2>${bookNow().map((d, i) => fold('bk' + d.k, `<span class="g">${d.no}${d.d ? `　${md(d.d)}（${wd(d.d)}）` : ''}<small>${esc([d.area, d.title].filter(Boolean).join('・') || `${d.rows.length} 件事`)}</small></span>`, CC[4 + i % 4], `<div>${d.plan.length ? `<p class="soft">行程：${esc(d.plan.join('　'))}</p>` : ''}${d.rows.map(r => `<div class="evr"><i aria-hidden="true">${r.ic}</i><div class="g bk">${esc(r.x)}${r.s ? `<p class="soft">${esc(r.s)}</p>` : ''}${r.ph.length ? `<div class="wall">${r.ph.map(p => `<button data-a="photo" data-v="${esc(p)}" aria-label="放大照片"><img src="${esc(img(p))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>${r.t ? `<small class="num">${esc(r.t)}</small>` : ''}</div>`).join('')}</div>`)).join('') || '<div class="empty">出發後，每天的天氣、花費、集章、任務、照片都會自動記在這裡</div>'}</section>
       ${w.length ? `<section><h2>照片牆 <span class="soft">${w.length} 張</span></h2><div class="wall">${w.map(([p, a]) => `<button data-a="photo" data-v="${esc(p)}" aria-label="放大 ${esc(a)}"><img src="${esc(img(p))}" alt="${esc(a)}" loading="lazy"></button>`).join('')}</div></section>` : ''}
       ${r.games.length ? `<section><h2>牌局戰績</h2>${r.games.map(g => { const p = x => esc(pn(x.p).n), b = [...g.st].sort((x, y) => y.best - x.best)[0], lo = [...g.st].sort((x, y) => x.worst - y.worst)[0], sk = [...g.st].sort((x, y) => y.streak - x.streak)[0]; return `<div class="card pad" style="margin-bottom:12px"><h3 style="font-size:19px">${esc(g.name)}<small class="soft">　${g.n} 局</small></h3>${g.st.map((x, i) => `<div class="li"><span>第 ${i + 1} 名</span><div class="g">${p(x)}<small>${x.win} 勝 ${x.lose} 負</small></div><span class="num ${gc(x.tot)}">${sg(x.tot)}</span></div>`).join('')}<p class="soft">${[b?.best > 0 && `單局贏最多：${p(b)} ${sg(b.best)}`, lo?.worst < 0 && `單局輸最多：${p(lo)} ${sg(lo.worst)}`, sk?.streak >= 2 && `最長連勝：${p(sk)} ${sk.streak} 連勝`].filter(Boolean).join('・')}</p></div>`; }).join('')}</section>` : ''}
       <section><h2>匯出與分享</h2><div class="card pad">${[['film', '旅行影片', '照片、路線、日記自動剪成有配樂的影片'], ['poster', '旅程海報', '一張圖，適合傳 LINE 或發限動'], ['pdf', '存成 PDF', '在列印畫面選「儲存為 PDF」'], ['html', '網頁檔', '下載後用瀏覽器打開'], ['mail', '寄 Email', '打開你的信箱 App，內容先填好'], ['ai', 'AI 素材', '整趟紀錄整理成文字，貼給 AI 寫文章']].map(([k, a, b]) => `<button class="li" data-a="${k}"><div class="g" style="font-size:18px">${a}<small>${b}</small></div><span aria-hidden="true">›</span></button>`).join('')}</div></section>`;
@@ -1010,12 +1024,12 @@ const HERE = { k: '', at: 0, try: 0 }; let told = '', snapWas = '';   // HERE：
 const seenKey = k => `seen_${k}_${T().id}`, nudge = () => PL.nudges(T(), T().me, today(), nowMin(), { open: ls(seenKey('open')), award: ls(seenKey('award')) });
 const NUDGE = { snap: n => ['snap', n.now ? '就是現在！大家一起拍一張' : '今天的同一刻還沒拍', n.now ? '拍你正在做的事，二十分鐘內算準時' : `時間是 ${C.toTime(n.at)}，現在補拍還來得及`], quest: () => ['quest', '抽今天的祕密任務', '先不要告訴別人'], open: n => ['cap', `有 ${n.n} 封信可以拆了`, '出發前寫給現在的你們'], award: () => ['award', '頒獎典禮開始了', '看看誰拿到什麼獎'], bet: n => ['bet', `有 ${n.n} 題還沒押`, '押了才看得到別人選什麼'], cap: () => ['cap', '寫一封給未來的信', `${md(T().end)} 才能一起拆開`] };
 const playBar = () => { const l = nudge(); return l.length ? `<section class="card plays">${l.map(n => { const [k, a, b] = NUDGE[n.k](n); return `<a href="#${k}" class="${n.now ? 'soon' : ''}">${qi(k)}<span class="g"><b>${a}</b><small>${b}</small></span><span aria-hidden="true">›</span></a>`; }).join('')}</section>` : ''; };
-// 今日運勢：搖過才看得到，記在這支手機；內容是算出來的，所以旅伴的也看得到
-const luckKey = () => 'luck_' + T().id; let shook = 0;
+// 今日運勢：自己搖過才看得到，旅伴的也要等旅伴搖過。搖過的存在旅程裡，回憶錄會用到
+let shook = 0;
 function luckCard() {
-  const t = T(), d = today(); if (ro() || d > t.end || !t.members.some(m => m.id === t.me)) return ''; const cold = packDoc(t).temp === 'cold', of = id => PL.luck(t, id, d, LUCK, cold);
-  if (ls(luckKey()) !== d + t.me) return `<button class="card luckbar" data-a="luckDraw">${LUCK_ART}<span class="g"><b>今日運勢</b><small>搖一支籤，看今天的手氣</small></span><span class="btn sm y" aria-hidden="true">搖籤</span></button>`;
-  const x = of(t.me), rest = t.members.filter(m => m.id !== t.me), tag = r => `<span class="tag" style="background:var(--${r.bg})">${r.rank}</span>`;
+  const t = T(), d = today(); if (ro() || d > t.end || !t.members.some(m => m.id === t.me)) return ''; const of = id => t.luck.find(l => l.d === d && l.by === id), x = of(t.me);
+  if (!x) return `<button class="card luckbar" data-a="luckDraw">${LUCK_ART}<span class="g"><b>今日運勢</b><small>搖一支籤，看今天的手氣</small></span><span class="btn sm y" aria-hidden="true">搖籤</span></button>`;
+  const rest = t.members.filter(m => m.id !== t.me), tag = r => `<span class="tag" style="background:var(--${r?.bg || 'card'})">${esc(r?.rank || '還沒搖')}</span>`;
   return `<section class="card luck${Date.now() - shook < 1200 ? ' fresh' : ''}"><div class="top"><div class="rank" style="background:var(--${x.bg})">${[...x.rank].map(c => `<span>${c}</span>`).join('')}</div><div class="g"><p class="soft num">${md(d)} 今日運勢</p><h3>${esc(x.line)}</h3></div></div><dl><div><dt>幸運色</dt><dd><i style="background:${x.color[1]}"></i>${x.color[0]}</dd></div><div><dt>幸運小物</dt><dd>${x.item}</dd></div><div><dt>幸運時刻</dt><dd class="num">${C.toTime(x.hour * 60)}</dd></div></dl>${rest.length ? `<div class="mates">${rest.map(m => `<span>${face(m)}${esc(m.n)} ${tag(of(m.id))}</span>`).join('')}</div>` : ''}</section>`;
 }
 const LUCK_ART = '<svg viewBox="0 0 44 52" aria-hidden="true"><g stroke="#3E3A39" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M14 18L9 4l5-1 5 15M21 18V2h5v16M29 18l5-13 5 2-5 13" fill="#FBE7C6"/><path d="M7 18h30l-3 31H10z" fill="#E8604C"/><path d="M14 26h16v15H14z" fill="#fff"/><path d="M18 31h8M22 28.500v10M18.500 38.500h7" fill="none"/></g></svg>';
@@ -1067,7 +1081,7 @@ Object.assign(V, {
     return back('頒獎典禮') + `<section class="stage reveal" data-i="${i}"><p class="num">第 ${i + 1} 個獎，共 ${l.length} 個</p><h3>${esc(x.t)}</h3><p>得獎的是</p><div class="win">${x.who.map(k => `<span>${face(M(k), 'av xl')}<b>${esc(M(k).n)}</b></span>`).join('')}<p>${esc(x.why)}</p></div><div class="party" aria-hidden="true">${Array.from({ length: 24 }, (_, j) => `<i style="left:${j * 37 % 100}%;background:var(--${FC[j % 4]});animation-delay:${900 + j * 53 % 600}ms"></i>`).join('')}</div><button class="btn y" data-a="awNext">${i + 1 < l.length ? '下一個獎' : '看全部結果'}</button></section>`;
   }
 });
-const paperOf = d => { const p = wxFor(T().days.find(x => x.date === d)?.area || ''), w = p && WX[wxKey(p)]?.d?.[d]; return PL.paper(T(), d, w && !w.y ? w : null); };
+const paperOf = d => { const old = T().sky.find(x => x.d === d); if (old) return PL.paper(T(), d, old); const p = wxFor(T().days.find(x => x.date === d)?.area || ''), w = p && WX[wxKey(p)]?.d?.[d]; return PL.paper(T(), d, w && !w.y ? w : null); };
 Object.assign(SH, {
   cap: d => [d.id ? '修改這封信' : '寫一封信', (manyMem() ? `<span class="lab">寫給誰</span>${chips('to', [['', '大家'], ...T().members.filter(m => m.id !== T().me).map(who)], d.to)}` : '') + area('想說什麼', 'txt', d.txt, 'maxlength="2000" style="min-height:200px" placeholder="例：我猜小美會第一個喊冷。希望這趟大家都平安開心。"') + `<p class="soft">${md(T().end)} 之前只有你看得到內容</p>`, '封起來', d.id],
   capShow: d => [`${M(d.by).n}的信`, `<div class="paperl"><p>${esc(d.txt)}</p><p class="soft num" style="text-align:right;margin-top:14px">${esc(M(d.by).n)}${d.d ? `<br>寫於 ${md(d.d)}` : ''}</p></div>`],
@@ -1077,9 +1091,11 @@ Object.assign(SH, {
 Object.assign(SV, {
   cap(d) { if (!d.txt.trim()) return fail('寫點什麼再封起來'); return act(t => upsert(t.cap, { id: d.id || uid('cap'), by: me(), to: d.to, txt: d.txt.trim(), d: d.d || today() }), '已經封起來了'); },
   bet(d) { const opts = [...new Set(d.opt.split('\n').map(x => x.trim().slice(0, 24)).filter(Boolean))]; if (!d.q.trim()) return fail('請填問題'); if (opts.length < 2) return fail('至少要有兩個不一樣的選項'); if (opts.length > 8) return fail('選項最多 8 個'); return act(t => upsert(t.bet, { id: d.id || uid('bt'), by: d.by || me(), q: d.q.trim(), opts, d: d.d }), '已儲存'); },
-  betAns(d) { if (!d.opts.includes(d.ans)) return fail('請選答案'); return act(t => { const b = t.bet.find(b => b.id === d.id); if (!b) return false; b.ans = d.ans; }, '答案公布了'); }
+  betAns(d) { if (!d.opts.includes(d.ans)) return fail('請選答案'); return act(t => { const b = t.bet.find(b => b.id === d.id); if (!b) return false; b.ans = d.ans; b.ad = today(); }, '答案公布了'); }
 });
-const drawOne = (t, not) => PL.draw(t, MISSIONS, Math.random, { cold: packDoc(t).temp === 'cold', car: t.days.some(d => d.items.some(i => (i.tr || []).some(x => rideOf(x) === 'car'))), here: PL.hereOf(t, today()), not }), myQ = t => t.quest.find(q => q.d === today() && q.by === me());
+// 雪地的題目看今天要去的地方有沒有雪，不看行李清單（行李是每個人自己選的）
+const snowHere = () => { const w = sunSpot(today())?.w, c = w && WX[wxKey(w)], n = fresh(c) ? c.now : null; return SC.snowy(n?.snow ?? (n?.depth == null ? null : n.depth * 100), sceneNow('')); };
+const drawOne = (t, not) => PL.draw(t, MISSIONS, Math.random, { cold: snowHere(), car: t.days.some(d => d.items.some(i => (i.tr || []).some(x => rideOf(x) === 'car'))), here: PL.hereOf(t, today()), not }), myQ = t => t.quest.find(q => q.d === today() && q.by === me());
 const finish = ph => act(t => { const q = myQ(t); if (!q || q.ok) return false; q.ok = true; const n = [...q.t]; t.stamp.push({ id: `stamp:x_q:${q.d}:${q.by}`, n: n.length > 9 ? n.slice(0, 9).join('') + '…' : q.t, d: q.d, ic: ST.iconOf(q.t), by: q.by, t: now(), ph }); }, '任務完成，集章冊多了一個章');
 Object.assign(FILES, {
   async quest(f) { const p = await keepPhoto(await shrink(f, 1568, 1568, .78), 'receipts'); if (await finish(p.url)) p.send(); },
@@ -1093,7 +1109,7 @@ Object.assign(A, {
   bet(b) { const x = T().bet.find(x => x.id === b.id); sheet('bet', x ? { id: x.id, by: x.by, q: x.q, opt: x.opts.join('\n'), d: x.d || '' } : { q: '', opt: '會\n不會', d: '' }); }, betIdea(b) { const x = PL.ideas(T())[b.i]; sheet('bet', { q: x.q, opt: x.opts.join('\n'), d: x.d }); },
   betAns: b => sheet('betAns', { ...T().bet.find(x => x.id === b.id) }),
   betPick(b) { act(t => { const x = PL.bets(t, me(), today()).find(x => x.id === b.id), v = x?.opts[b.i]; if (!x || x.lock || !v) return false; const id = `pick:${x.id}:${me()}`, had = t.pick.find(p => p.id === id)?.v; t.pick = t.pick.filter(p => p.id !== id); if (had !== v) t.pick.push({ id, bet: x.id, by: me(), v }); }); },
-  luckDraw() { ls(luckKey(), today() + T().me); shook = Date.now(); navigator.vibrate?.([30, 60, 30, 60, 60]); render(); },
+  luckDraw() { shook = Date.now(); navigator.vibrate?.([30, 60, 30, 60, 60]); act(t => { const d = today(), id = `luck:${d}:${me()}`; if (t.luck.some(l => l.id === id)) return false; t.luck.push({ id, d, by: me(), t: now(), ...PL.luck(t, me(), d, LUCK, snowHere()) }); }); },
   qDraw: () => act(t => { if (myQ(t)) return false; t.quest.push({ id: `quest:${today()}:${me()}`, d: today(), by: me(), t: drawOne(t) }); }), qSwap: () => act(t => { const q = myQ(t); if (!q || q.ok || q.sw) return false; q.t = drawOne(t, q.t); q.sw = true; }, '換好了，這張不能再換'),
   snapDel: b => act(t => { t.snap = t.snap.filter(s => s.id !== b.id); }, '已刪除'), async snapRoll() { toast('正在拼圖'); const b = await drawRoll(), n = cleanName(T().name) + ' 同一刻.png', f = new File([b], n, { type: 'image/png' }); if (navigator.canShare?.({ files: [f] })) try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } download(n, b); toast('長圖已下載'); },
   paperAt(b) { U.pd = b.v; location.hash = 'paper'; }, paperAll: () => printHtml(PL.bookHtml(T(), PL.issues(T(), today()).map(paperOf), img), '日報'),
@@ -1256,7 +1272,7 @@ async function drawPoster() {
   put(body, y + 344, 54);
   return new Promise(ok => c.toBlob(ok, 'image/png'));
 }
-const printMemoir = () => printHtml(X.memoirHtml({ ...T(), diary: diaryOf(T()) }, img), ' 回憶錄');
+const printMemoir = () => printHtml(X.memoirHtml({ ...T(), diary: diaryOf(T()) }, img, bookNow()), ' 回憶錄');
 async function printHtml(html, tail) {   // 放進隔離的區塊再列印，手機和電腦的列印畫面都能存成 PDF，中文不會變空白
   const d = new DOMParser().parseFromString(html, 'text/html'), h = $('#print'), r = h.shadowRoot || h.attachShadow({ mode: 'open' }); r.innerHTML = `<style>${d.querySelector('style').textContent.replace('body{', ':host{')}</style>${d.body.innerHTML}`;
   await Promise.race([Promise.all([...r.querySelectorAll('img')].map(i => i.decode().catch(() => i.remove()))), new Promise(k => setTimeout(k, 8000))]); const old = document.title; document.title = cleanName(T().name) + tail; window.print(); setTimeout(() => { document.title = old; }, 1000);
@@ -1279,8 +1295,8 @@ Object.assign(A, {
   wishPlan(b) { const w = T().wish.find(x => x.id === b.id), d = T().days; sheet('item', { t: '', txt: w.t, sub: w.note || '', tr: [], date: (d.find(x => !x.pre && x.date >= today()) || C.firstDay(T())).date, sp: { name: w.t }, wish: w.id }); },
   async tkDel(b) { const v = await store.get(b.id); await store.del(b.id); await loadTickets(); toast('已刪除', async () => { await store.put(b.id, v); await loadTickets(); }); },
   diary: b => sheet('diary', { d: C.nearDay(T(), today()), txt: '', ph: [], blobs: [], ...structuredClone(T().diary.find(x => x.id === b.id) || {}) }), diaryX(b) { const d = U.d, i = +b.i; i < d.ph.length ? d.ph.splice(i, 1) : d.blobs.splice(i - d.ph.length, 1); sheet(); },
-  memo: () => sheet('memo', { txt: T().memoir }), mail: () => sheet('mail', { to: '', from: M(me()).n }), ai: () => sheet('ai', { txt: X.aiText(T()) }), aiCopy: () => A.copy({ v: U.d.txt, m: '已複製，貼給 AI 就可以了' }), aiSave: () => download(T().name + ' AI 素材.txt', '\uFEFF' + U.d.txt, 'text/plain;charset=utf-8'),
-  html: () => download(T().name + ' 回憶錄.html', X.memoirHtml({ ...T(), diary: diaryOf(T()) }), 'text/html;charset=utf-8'), pdf: printMemoir,
+  memo: () => sheet('memo', { txt: T().memoir }), mail: () => sheet('mail', { to: '', from: M(me()).n }), ai: () => sheet('ai', { txt: X.aiText(T(), bookNow()) }), aiCopy: () => A.copy({ v: U.d.txt, m: '已複製，貼給 AI 就可以了' }), aiSave: () => download(T().name + ' AI 素材.txt', '\uFEFF' + U.d.txt, 'text/plain;charset=utf-8'),
+  html: () => download(T().name + ' 回憶錄.html', X.memoirHtml({ ...T(), diary: diaryOf(T()) }, undefined, bookNow()), 'text/html;charset=utf-8'), pdf: printMemoir,
   async poster() { sheet('poster'); const d = U.d; d.blob = await drawPoster(); d.file = new File([d.blob], cleanName(T().name) + ' 海報.png', { type: 'image/png' }); d.share = !!navigator.canShare?.({ files: [d.file] }); d.url = URL.createObjectURL(d.blob); if (U.d === d && dlg.open) sheet(); },
   posterSave: () => download(U.d.file.name, U.d.blob), posterShare: () => navigator.share({ files: [U.d.file] }).catch(() => {})
 });

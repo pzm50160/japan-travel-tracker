@@ -57,6 +57,7 @@ test('全旅程搜尋：行程、地點、待辦、帳目都找得到，多個�
 test('回憶錄：天數、最大分類、最常去的店；文字素材有每天的帳與牌局名次；網頁裡的文字不會變成程式', () => {
   const T = make([row('<img src=x onerror=1>', 1000, { store: '全家', notes: '很好吃' }), row('門票', 5000, { cat: '門票' })], [doc('g', 'game', { name: '第一晚', players: [{ id: 'p', n: '甲' }, { id: 'q', n: '乙' }] }), doc('r', 'round', { g: 'g', s: { p: -5, q: 5 } })], { memoir_text: '## 序章\n**開心**的<b>旅行' });
   const s = X.recap(T); assert.equal(s.days, 3); assert.equal(s.n, 2); assert.equal(s.twd, 1200); assert.equal(s.cats[0][0], '門票'); assert.equal(s.store, '全家');
+  const bk = [{ k: '2027-02-10', no: '第 1 天', d: '2027-02-10', title: '<b>看冰', area: '', plan: ['09:00 搭船'], rows: [{ k: 'quest', ic: '🕵️', t: '15:00', x: '乙的祕密任務：拍狐狸', s: '完成了', ph: ['https://x.test/q.jpg'] }, { k: 'exp', ic: '💰', t: '', x: '甲付了拉麵', s: '', ph: [] }] }], bh = X.memoirHtml(T, u => u, bk), ba = X.aiText(T, bk); assert.match(bh, /第 1 天[^]*&lt;b&gt;看冰[^]*拍狐狸[^]*x\.test\/q\.jpg/); assert.match(ba, /拍狐狸/); assert.doesNotMatch(ba, /甲付了拉麵/, '消費已經另外列了，不重複');
   const ai = X.aiText(T); assert.match(ai, /第 1 名 乙（\+5 分）/); assert.match(ai, /很好吃/); assert.match(ai, /2027-02-10（當日共 NT\$1,200）/); const h = X.memoirHtml(T); assert.doesNotMatch(h, /<img src=x/); assert.match(h, /<h2>序章<\/h2>/); assert.match(h, /<strong>開心<\/strong>的&lt;b&gt;旅行/);
   assert.match(X.mailText(T, '甲'), /總花費：NT\$1,200/);
 });

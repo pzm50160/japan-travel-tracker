@@ -1,7 +1,7 @@
 // 一起玩：給未來的信、打賭、祕密任務、同一刻、報紙、頒獎、往年今天、體感翻譯。
 // 只有計算，不碰畫面與網路，tests/play.test.mjs 直接測這支。信和任務是「畫面上鎖起來」，資料本身旅伴的手機裡都有。
-import { addDay, diffDay, md, wd, fmt, shares, toMin, nDays } from './core.js';
-import { addYear, FUND } from './tools.js';
+import { addDay, diffDay, md, wd, fmt, shares, toMin, nDays, dayNo } from './core.js';
+import { addYear, FUND, sky } from './tools.js';
 import { placeOf } from './place.js';
 const nt = n => fmt(n, 'TWD'), sum = (a, f) => a.reduce((s, x) => s + f(x), 0), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const name = (T, id) => T.members.find(m => m.id === id)?.n || '旅伴', isM = (T, id) => T.members.some(m => m.id === id), hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^ h >>> 16) >>> 0; };
@@ -27,7 +27,7 @@ export function ideas(T) {
   if (T.budget) put('最後會超出預算嗎？', ['會', '剛剛好', '還有剩'], T.end); return out;
 }
 
-/* ── 今日運勢：用旅程、日期和人算出來，不用存，每支手機看到的都一樣 ── */
+/* ── 今日運勢：用旅程、日期和人算出來；搖過才存進旅程，旅伴和回憶錄才看得到 ── */
 export function luck(T, id, d, L, cold) {
   const n = L.line.length, used = new Set(), h = k => hash([T.id, id, d, k].join()), pick = (a, k) => a[h(k) % a.length]; let at = 0;
   for (const m of T.members.map(m => m.id).sort()) { at = hash(T.id + m) % n; while (used.has(at)) at = (at + 1) % n; used.add(at); if (m === id) break; }   // 每個人從不同的句子開始，同一天就不會撞在一起
@@ -80,6 +80,27 @@ export function paper(T, d, w) {
 export const PAPER_CSS = `.news{background:#F6EFDD;color:#2E2A26;padding:18px 16px;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;line-height:1.75;break-inside:avoid}.news *{color:inherit}.news .mast{text-align:center;border-bottom:4px double #2E2A26;padding-bottom:8px}.news .mast b{display:block;font-size:30px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}.news .mast span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:14px;border-top:1px solid #2E2A26;margin-top:6px;padding-top:5px}.news h3{font-size:27px;font-weight:700;line-height:1.35;margin:14px 0 4px;overflow-wrap:anywhere}.news .by{font-size:14px;margin-bottom:8px}.news img{display:block;width:100%;max-height:420px;object-fit:cover;filter:grayscale(1) contrast(1.08) sepia(.18);border:1px solid #2E2A26;margin:8px 0}.news p{white-space:pre-wrap;overflow-wrap:anywhere;text-align:justify}.news .cols{margin-top:14px;border-top:2px solid #2E2A26}.news .cols section{margin:0;padding:10px 0;border-bottom:1px solid #A79C86}.news h4{font-size:19px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}.news .foot2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;font-size:14px}.news .foot2 div{border:1px solid #2E2A26;padding:8px}.news .foot2 b{display:block;font-weight:700}`;
 export const paperHtml = (p, T, img = u => u) => `<article class="news"><div class="mast"><b>${esc(T.name)}日報</b><span><i style="font-style:normal">第 ${p.no} 號</i><i style="font-style:normal">${p.d.replaceAll('-', '/')}（${wd(p.d)}）</i><i style="font-style:normal">${esc(p.area || '旅途中')}</i></span></div><h3>${esc(p.head)}</h3><p class="by">${esc(p.by)}</p>${p.pic ? `<img src="${esc(img(p.pic))}" alt="今天的照片">` : ''}<p>${esc(p.lead)}</p>${p.items.length ? `<div class="cols">${p.items.map(x => `<section><h4>${esc(x.h)}</h4><p>${esc(x.t)}</p></section>`).join('')}</div>` : ''}<div class="foot2"><div><b>${p.wx ? '天氣' : '今日行程'}</b>${esc(p.wx || p.title || '自由活動')}${p.money ? `<br>${esc(p.money)}` : ''}</div><div><b>分類廣告</b>${esc(p.ad)}</div></div></article>`;
 export const bookHtml = (T, l, img) => `<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>${esc(T.name)}日報</title><style>*{box-sizing:border-box;margin:0}body{background:#fff;max-width:760px;margin:0 auto;padding:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}${PAPER_CSS}.news{margin-bottom:18px}.news+.news{break-before:page}</style></head><body>${l.map(p => paperHtml(p, T, img)).join('')}</body></html>`;
+
+/* ── 每天的紀錄（回憶錄用）：把那天留下的每一種事照時間排好。只放已經公布的，因為回憶錄會傳給別人看 ── */
+export function daybook(T, me, today, min) {
+  const day = new Map(), n = id => id === FUND ? '公費' : name(T, id), all = a => a.map(n).join('、'), deg = v => String(Math.round(v)).replace('-', '−') + '°', sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+  const put = (d, k, ic, x, o = {}) => { if (!d || d > today) return; const { s = '', t = '', ph = [] } = o; if (!day.has(d)) day.set(d, []); day.get(d).push({ k, ic, x, s: Array.isArray(s) ? s.filter(Boolean).join('；') : s, t, ph: ph.filter(Boolean) }); };
+  T.sky.forEach(w => { const [ic, x] = sky(w.c); put(w.d, 'sky', ic || '🌡️', [x, w.hi != null && `最高 ${deg(w.hi)}`, w.lo != null && `最低 ${deg(w.lo)}`, Math.round(w.s || 0) && `新雪 ${Math.round(w.s)} 公分`, w.cm && `積雪${w.e ? '約' : ''} ${w.cm} 公分`].filter(Boolean).join('，'), { s: w.w?.length ? '發布過：' + w.w.join('、') : '' }); });
+  T.luck.forEach(l => put(l.d, 'luck', '🎋', `${n(l.by)}搖到${l.rank}`, { t: l.t, s: l.line }));
+  T.stamp.filter(s => !s.id.startsWith('stamp:x_q:')).forEach(s => put(s.d, 'stamp', '📍', `${n(s.by)}在「${s.n}」蓋了章`, { t: s.t, ph: [s.ph] }));
+  T.exps.forEach(e => { const bill = /[¥₩฿£€$]/.test(e.note); put(e.date, 'exp', '💰', `${n(e.by)}付了${e.name} ${nt(e.twd)}`, { t: e.time, s: [e.store !== e.name && e.store, !bill && e.note], ph: bill ? [] : [e.photo] }); });   // 收據的照片和品項不放
+  T.snap.forEach(s => put(s.d, 'snap', '📸', `${n(s.by)}拍了同一刻`, { t: s.t, ph: [s.ph] }));
+  quests(T, '', today, min).filter(q => q.t).forEach(q => { const s = T.stamp.find(s => s.id === `stamp:x_q:${q.d}:${q.by}`); put(q.d, 'quest', '🕵️', `${n(q.by)}的祕密任務：${q.t}`, { t: s?.t, s: q.ok ? '完成了' : '沒有完成', ph: [s?.ph] }); });
+  T.poll.forEach(p => { const g = (v, l) => { const a = p.v.filter(x => (x.v || 'yes') === v); return a.length ? `${l}：${all(a.map(x => x.by))}` : ''; }; put(p.d, 'poll', '🗳️', `決定去${p.t}${p.to ? `，排在 ${md(p.to)}` : ''}`, { s: [g('yes', '想去'), g('ok', '都可以'), g('no', '不想去'), ...p.v.filter(x => x.say).map(x => `${n(x.by)}說「${x.say}」`)] }); });
+  bets(T, me, today).filter(b => b.done).forEach(b => put(b.ad || b.d || T.end, 'bet', '🎲', `打賭「${b.q}」答案是${b.ans}`, { s: b.right.length ? '猜對的是' + all(b.right) : '沒有人猜對' }));
+  T.games.forEach(g => g.rounds.forEach((r, i) => { const who = g.players.filter(p => r.s[p.id] != null).map(p => `${T.members.find(m => m.id === p.ref)?.n || p.n} ${sg(r.s[p.id])}`); put(r.date, 'game', '🃏', `${g.name}第 ${i + 1} 局`, { s: who.join('、') }); }));
+  T.settles.forEach(s => put(s.date, 'settle', '🤝', s.to === FUND ? `${n(s.from)}繳公費 ${nt(s.amt)}` : `${n(s.from)}給${n(s.to)} ${nt(s.amt)}`));
+  T.diary.forEach(x => put(x.d, 'diary', '✏️', `${n(x.by)}的日記`, { s: x.txt, ph: x.ph }));
+  if (today >= T.end) T.cap.filter(c => !c.to).forEach(c => put(T.end, 'cap', '💌', `${n(c.by)}寫給大家的信`, { s: c.txt }));
+  const sort = l => l.sort((a, b) => (b.k === 'sky') - (a.k === 'sky') || (a.t || '99').localeCompare(b.t || '99')), days = T.days.filter(d => d.date <= today && (day.has(d.date) || d.items.length)).map(d => ({ k: d.date, d: d.date, no: dayNo(T, d), title: d.title || '', area: d.area || '', plan: d.items.map(i => [i.t, i.txt].filter(Boolean).join(' ')), rows: sort(day.get(d.date) || []) }));
+  const rest = (k, no, f) => { const rows = [...day.keys()].filter(d => !T.days.some(x => x.date === d) && f(d)).sort().flatMap(d => sort(day.get(d)).map(r => ({ ...r, x: `${md(d)} ${r.x}` }))); return rows.length ? [{ k, d: '', no, title: '', area: '', plan: [], rows }] : []; };
+  return [...rest('pre', '出發前', d => d < T.start), ...days, ...rest('post', '回家後', d => d > T.end)];
+}
 
 /* ── 往年今天 ── */
 export function yearsAgo(T, today) {

@@ -33,7 +33,7 @@ test('回憶文字：貼上存好後，存在舊版也讀得到的同一個欄�
   await A.tap('回憶文字'); await A.fill('txt', '## 旅程序章\n這是**難忘**的旅行'); await A.ok('已儲存'); await A.synced(); assert.equal((await rows('select memoir_text from trips'))[0].memoir_text, '## 旅程序章\n這是**難忘**的旅行'); assert.equal(await A.p.$eval('#app .rich strong', e => e.innerText), '難忘');
 });
 test('匯出：網頁檔、AI 素材、海報、Email、PDF 都真的產生內容', async () => {
-  await grab(A); await A.tap('網頁檔'); let f = await got(A); assert.match(f.name, /流冰之旅.*\.html$/); assert.match(f.text, /&lt;b&gt;冷/); assert.match(f.text, /難忘/);
+  await grab(A); await A.tap('網頁檔'); let f = await got(A); assert.match(f.name, /流冰之旅.*\.html$/); assert.match(f.text, /&lt;b&gt;冷/); assert.match(f.text, /難忘/); assert.match(f.text, /每天的紀錄[^]*看流冰船票/); assert.equal(f.text.split('流冰好壯觀').length, 2, '日記不重複出現');
   await A.tap('AI 素材'); await A.tap('下載'); f = await got(A); assert.match(f.name, /\.txt$/); assert.match(f.text, /看流冰船票/); await A.sel('[data-a=close]');
   await A.tap('海報'); await A.see('旅程海報'); await A.p.waitForSelector('dialog img.full', { timeout: 8000 }); await A.shot('41海報'); const sz = await A.p.$eval('dialog img.full', async e => { await e.decode(); return [e.naturalWidth, e.naturalHeight]; }); assert.deepEqual(sz, [1080, 1620]); await A.tap('下載'); f = await got(A); assert.match(f.name, /\.png$/); assert.ok(f.size > 20000); await A.sel('[data-a=close]');
   await A.tap('寄 Email'); await A.fill('to', 'x'); await A.ok(); await A.see('信箱'); await A.fill('to', 'a@test.test, b@test.test'); await A.fill('from', '阿明'); await A.ok(); const u = decodeURIComponent(await A.p.evaluate(() => window.opened)); assert.match(u, /^mailto:a@test\.test,b@test\.test\?subject=📖 流冰之旅/); assert.match(u, /總花費：NT\$1,480/);

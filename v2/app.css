@@ -301,3 +301,4 @@ dialog.mid{inset:0;margin:auto;width:calc(100% - 32px);height:fit-content;max-he
 @media(prefers-reduced-motion:no-preference){.mcard:not(.down){animation:flipin .5s cubic-bezier(.3,1.4,.5,1) both}.reveal .win{animation:thunk .55s 1s cubic-bezier(.3,1.5,.5,1) both}.reveal .party i{animation:party 2.4s ease-in 2 both}}@keyframes flipin{0%{transform:perspective(700px) rotateY(90deg)}100%{transform:none}}
 .newer{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .steps{padding-left:24px;margin:8px 0}.steps li{padding:3px 0}
+.fold>summary .g{flex:1;min-width:0;overflow-wrap:anywhere}.fold>summary .g>small{display:block;line-height:1.4}.bk{flex:1;min-width:0;overflow-wrap:anywhere}.bk p{white-space:pre-wrap}
