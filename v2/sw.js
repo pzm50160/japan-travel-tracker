@@ -25,9 +25,10 @@ async function ver() {
 self.addEventListener('message', e => { const f = { check, ver }[e.data], say = x => e.ports[0]?.postMessage(x); if (f) e.waitUntil(f().then(say, () => say(null))); });
 // 手機通知：內容由雲端的 push 程式送來。每一則都一定要顯示，不然 iPhone 會取消這支手機的通知
 self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch { /* 內容看不懂就顯示一般文字 */ } e.waitUntil(self.registration.showNotification(d.title || '旅遊記帳', { body: d.body || '打開看看', icon: 'icon-192.png', badge: 'badge.png', tag: d.tag || [d.hash, d.trip].join(':'), renotify: true, data: d })); });
+// 點通知：先把要去的地方記在手機裡，App 打開或醒來時自己來拿（app.js 的 goNow）。iPhone 可能不照網址開、只打開首頁，App 睡著時也會漏掉訊息
 self.addEventListener('notificationclick', e => {
-  e.notification.close(); const d = e.notification.data || {};
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const w = l.find(x => new URL(x.url).pathname.startsWith(new URL('./', location).pathname)); if (!w) return self.clients.openWindow('./' + (d.trip ? '?' + new URLSearchParams({ trip: d.trip, area: d.area || '' }) : '') + '#' + (d.hash || '')); w.postMessage({ go: d }); return w.focus().catch(() => {}); }));
+  e.notification.close(); const d = { ...e.notification.data, at: Date.now() };
+  e.waitUntil(caches.open('trip-v2-go').then(c => c.put('go', new Response(JSON.stringify(d)))).catch(() => { /* 記不下來就只靠網址和訊息 */ }).then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true })).then(l => { const w = l.find(x => new URL(x.url).pathname.startsWith(new URL('./', location).pathname)); if (!w) return self.clients.openWindow('./' + (d.trip ? '?' + new URLSearchParams({ trip: d.trip, area: d.area || '' }) : '') + '#' + (d.hash || '')); w.postMessage({ go: d }); return w.focus().catch(() => {}); }));
 });
 async function keep(name, req, max) {
   const c = await caches.open(name), hit = await c.match(req.url); if (hit) return hit;

@@ -1600,8 +1600,17 @@ async function enter(u) {
   api = makeApi(store, u); sync = new Sync({ api, store, onChange: () => render(), lock: navigator.locks ? f => navigator.locks.request('sync-' + u.id, f) : null }); sync.onNews = a => { if (tip.hidden && document.visibilityState === 'visible') toast(a.length === 1 ? `${T().members.find(m => m.id === a[0].created_by)?.n || '旅伴'}記了「${a[0].name}」` : `旅伴新增了 ${a.length} 筆花費`); }; await sync.init(); user = u; list = [];
   for (const k of await store.keys()) if (k.startsWith('p:')) { const b = await store.get(k); if (b) LOCAL.set(photoUrl(k.slice(2)), URL.createObjectURL(b)); }
   upack = await store.get('upack') || {}; if (!sync.queue.some(o => o.t === 'upack')) api.userPack().then(d => { if (d) { upack = d; store.put('upack', d); render(); } }).catch(() => {});
-  if (ls('invite')) U.going = true; render(1); if (!U.going) await openLast(); loadList(); starting = null; navigator.storage?.persist?.(); invited();
+  if (ls('invite')) U.going = true; render(1); if (!U.going) await openLast(); loadList(); starting = null; navigator.storage?.persist?.(); invited(); goNow();
 }
+// 點了通知要去的那一頁：sw.js 記在手機裡，App 打開、從背景醒來、收到訊息時都來拿。拿過就清掉；超過兩分鐘的不算，免得突然跳走
+let went = 0;
+async function goNow(d) {
+  if (!user || !sync || starting || U.going) return;   // 還沒準備好就先留著，enter 最後會再來拿
+  try { const c = await caches.open('trip-v2-go'), r = await c.match('go'); if (r) { d = await r.json(); await c.delete('go'); } } catch { /* 讀不到就用訊息帶來的 */ }
+  if (!d || d.at && (d.at === went || Date.now() - d.at > 12e4)) return; went = d.at; const { trip, hash, area } = d;
+  if (dlg.open) close(); if (trip && trip !== sync.id) await openTrip(trip); if (area) U.na = area; if (V[hash]) location.hash = hash; render(1);
+}
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && goNow());
 function leaveApp() { unwatch?.(); user = sync = store = api = null; list = []; starting = null; lastHtml = ''; U.going = false; close(); render(1); }
 sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {   // 不能在這個回呼裡直接再呼叫登入相關功能，會卡住
   if (ev === 'SIGNED_OUT') leaveApp(); else if (s?.user) enter(s.user);
@@ -1613,5 +1622,5 @@ const came = grab(), u0 = savedUser(); if (u0) enter(u0); else if (came) direct(
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { const ask = () => navigator.onLine && r.active.postMessage('check'); setTimeout(ask, 3000); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && ask()); }).catch(e => console.warn(e));
-  navigator.serviceWorker.addEventListener('message', async e => { if (e.data?.go) { const { trip, hash, area } = e.data.go; if (!user || !sync || U.going) return; if (dlg.open) close(); if (trip && trip !== sync.id) await openTrip(trip); if (area) U.na = area; if (V[hash]) location.hash = hash; return render(1); } if (e.data !== 'new') return; newer = true; render(); toast('有新版本', () => location.reload(), '更新'); });
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.go) return goNow(e.data.go); if (e.data !== 'new') return; newer = true; render(); toast('有新版本', () => location.reload(), '更新'); });
 }

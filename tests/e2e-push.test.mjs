@@ -46,6 +46,15 @@ test('手機收到後要求跳通知；點了會切到那趟旅程的那一頁',
   await A.go('money'); await w.evaluate(data => { self.dispatchEvent(Object.assign(new ExtendableEvent('notificationclick'), { notification: { data, close() {} } })); }, { hash: 'now', trip: 't1', area: '知床' }); await A.p.waitForFunction(() => location.hash === '#now' && document.querySelector('.chips [aria-pressed=true]')?.innerText === '知床', { timeout: 6000 });
   await A.p.goto(URL_ + '?trip=t1#wish'); await wait(1500); assert.match(await A.p.$eval('#tripBtn', e => e.innerText), /道東之旅/); assert.equal(await A.p.evaluate(() => location.search + location.hash), '#wish');
 });
+test('點通知時 App 沒開著或睡著了：手機只打開首頁、漏接訊息，還是要到通知說的那一頁；只跳一次，放太久就不跳', async () => {   // iPhone 會這樣：不照指定的網址開，或畫面還沒醒就把訊息丟掉
+  const sw = async () => (await B.waitForTarget(t => t.type() === 'service_worker' && t.browserContext() === A.ctx)).worker(), click = async (d, ago = 0) => (await sw()).evaluate((data, ago) => { const now = Date.now; Date.now = () => now() - ago; self.dispatchEvent(Object.assign(new ExtendableEvent('notificationclick'), { notification: { data, close() {} } })); return new Promise(r => setTimeout(() => { Date.now = now; r(); }, 400)); }, d, ago);
+  const at = () => A.p.evaluate(() => [location.hash, document.querySelector('#tripBtn')?.innerText || '']), deaf = await A.p.evaluateOnNewDocument(() => navigator.serviceWorker?.addEventListener('message', e => e.data?.go && e.stopImmediatePropagation())), home = async () => { await A.p.goto('about:blank'); await A.p.goto(URL_); await wait(1800); };
+  await home(); await A.go('money'); await click({ hash: 'snap', trip: 't2' }); assert.equal((await at())[0], '#money', '這支手機漏接了訊息'); await home(); let [h, t] = await at(); assert.equal(h, '#snap', '重新打開首頁'); assert.match(t, /另一趟/);
+  await home(); assert.equal((await at())[0], '', '去過了，下次打開不能再跳');
+  await A.go('money'); await click({ hash: 'wish', trip: 't1' }); await A.p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(900); [h, t] = await at(); assert.equal(h, '#wish', '從背景醒來'); assert.match(t, /道東之旅/);
+  await A.go('money'); await click({ hash: 'snap', trip: 't1' }, 10 * 6e4); await home(); assert.equal((await at())[0], '', '十分鐘前點的，不能突然跳走');
+  await A.p.removeScriptToEvaluateOnNewDocument(deaf.identifier); await home();
+});
 test('iPhone 還沒加入主畫面、手機擋住通知：都說清楚該怎麼做', async () => { const I = await phone('蘋果', 'b@test.test', E2, { ios: true }); await I.go('push'); await I.see('要先加入主畫面'); await I.shot('342蘋果'); assert.equal(await I.p.$('[data-a=pushOn]'), null); const D = await phone('擋住', 'b@test.test', E2, { deny: true }); await D.go('push'); await D.tap('開啟通知'); await D.see('手機沒有允許通知'); await D.see('通知被手機擋住了'); await D.p.evaluate(() => document.documentElement.classList.add('dark')); await A.p.evaluate(() => document.documentElement.classList.add('dark')); await A.go('push'); await wait(3500); await A.shot('343深色通知'); });
 const card = p => p.p.$eval('.pushcard', e => e.innerText).catch(() => null), home = async p => { await p.go('today'); await wait(500); };
 test('首頁提醒：還沒開的人在首頁按一下就開好，卡片消失；自己關掉通知的人不再被提醒', async () => {
