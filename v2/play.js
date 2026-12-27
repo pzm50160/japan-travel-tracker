@@ -3,6 +3,7 @@
 import { addDay, diffDay, md, wd, fmt, shares, toMin, nDays, dayNo, gstat } from './core.js';
 import { addYear, FUND, sky } from './tools.js';
 import { placeOf } from './place.js';
+import { board, byDay, waiting } from './poker.js';
 const nt = n => fmt(n, 'TWD'), sum = (a, f) => a.reduce((s, x) => s + f(x), 0), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const name = (T, id) => T.members.find(m => m.id === id)?.n || '旅伴', isM = (T, id) => T.members.some(m => m.id === id), hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^ h >>> 16) >>> 0; };
 const inTrip = (T, d) => d >= T.start && d <= T.end;
@@ -64,7 +65,7 @@ export function awards(T) {
   const big = [...T.exps].filter(e => isM(T, e.by)).sort((a, b) => b.twd - a.twd)[0], pics = [...T.diary.flatMap(d => (d.ph || []).map(() => d.by)), ...T.stamp.filter(s => s.ph).map(s => s.by), ...T.snap.map(s => s.by), ...T.wild.filter(s => s.ph).map(s => s.by)], win = Object.fromEntries(score(T).map(x => [x.id, x.ok])), quick = rolls(T).flatMap(r => r.cells.filter(c => c.ph && !c.late).map(c => c.m)), late = [...T.exps].filter(e => e.time >= '21:00' && isM(T, e.by));
   give('pay', '人體提款機獎', cnt(T.exps.filter(e => e.amt > 0)), n => `先幫大家付了 ${n} 筆`); if (big && ids.length > 1) out.push({ k: 'big', t: '一擲千金獎', who: [big.by], why: `「${big.name}」一次付了 ${nt(big.twd)}` });
   give('eat', '美食家獎', part(['餐飲']), n => `吃掉了 ${nt(n)}`); give('shop', '血拼王獎', part(['購物', '藥品', '超市']), n => `買了 ${nt(n)} 的東西`); give('photo', '攝影大師獎', cnt(pics, x => x), n => `留下 ${n} 張照片`); give('pen', '金筆獎', cnt(T.diary), n => `寫了 ${n} 篇日記`);
-  give('stamp', '足跡王獎', cnt(T.stamp), n => `蓋了 ${n} 個章`); give('wild', '動物之友獎', cnt(T.wild), n => `遇見 ${n} 種動物`); give('quest', '祕密特務獎', cnt(T.quest.filter(q => q.ok)), n => `完成 ${n} 個祕密任務`); give('bet', '神預言獎', id => win[id] || 0, n => `猜對 ${n} 題`); give('snap', '秒殺快門獎', cnt(quick, x => x), n => `${n} 次準時拍到同一刻`); give('night', '夜貓子獎', cnt(late), n => `晚上九點後還花了 ${n} 次錢`);
+  give('stamp', '足跡王獎', cnt(T.stamp), n => `蓋了 ${n} 個章`); give('wild', '動物之友獎', cnt(T.wild), n => `遇見 ${n} 種動物`); { const w = new Map(board(T).map(x => [x.m, x.w])); give('poker', '牌王獎', id => w.get(id) || 0, n => `連線打牌贏了 ${n} 局`); } give('quest', '祕密特務獎', cnt(T.quest.filter(q => q.ok)), n => `完成 ${n} 個祕密任務`); give('bet', '神預言獎', id => win[id] || 0, n => `猜對 ${n} 題`); give('snap', '秒殺快門獎', cnt(quick, x => x), n => `${n} 次準時拍到同一刻`); give('night', '夜貓子獎', cnt(late), n => `晚上九點後還花了 ${n} 次錢`);
   const none = ids.filter(id => !out.some(x => x.who.includes(id))); if (none.length) out.push({ k: 'mate', t: '最佳旅伴獎', who: none, why: '有你在，這趟旅行才完整' }); return out;
 }
 export const awardText = T => `「${T.name}」頒獎典禮\n${awards(T).map(a => `🏆 ${a.t}：${a.who.map(id => name(T, id)).join('、')}（${a.why}）`).join('\n')}`;
@@ -94,6 +95,7 @@ export function buzz(T, me, { at, now, today, seen = {} }) {
   T.luck.forEach(l => l.d === today && put(l, l.by, 'today', `搖到${l.rank}！`)); T.stamp.forEach(s => !s.id.startsWith('stamp:x_q:') && put(s, s.by, 'stamp', `在「${s.n}」蓋了章`)); T.snap.forEach(s => put(s, s.by, 'snap', '拍了同一刻')); T.wild.forEach(w => put(w, w.by, 'wild', `${w.ph ? '拍' : '看'}到了${w.n}`));
   T.exps.forEach(e => put(e, e.created || e.by, 'money', `記了「${e.name}」`, Date.parse(e.at) || undefined)); T.diary.forEach(x => put(x, x.by, 'memoir', '寫了日記')); T.bet.forEach(b => put(b, b.by, 'bet', `打賭「${b.q}」`));
   T.wish.forEach(w => put(w, w.by, 'wish', `想去「${w.t}」`)); T.vote.forEach(v => { const w = T.wish.find(w => w.id === v.w); if (w) put(v, v.by, 'wish', `投票了「${w.t}」`); });
+  waiting(T, me, now).forEach(x => put(x, x.by, 'poker', '開了一桌牌，等你來'));
   return out.sort((a, b) => b.ms - a.ms);
 }
 
@@ -112,6 +114,7 @@ export function daybook(T, me, today, min) {
   bets(T, me, today).filter(b => b.done).forEach(b => put(b.ad || b.d || T.end, 'bet', '🎲', `打賭「${b.q}」答案是${b.ans}`, { s: b.right.length ? '猜對的是' + all(b.right) : '沒有人猜對' }));
   T.games.forEach(g => g.rounds.forEach((r, i) => { const who = g.players.filter(p => r.s[p.id] != null).map(p => `${T.members.find(m => m.id === p.ref)?.n || p.n} ${sg(r.s[p.id])}`); put(r.date, 'game', '🃏', `${g.name}第 ${i + 1} 局`, { s: who.join('、') }); }));
   T.games.filter(g => g.end && g.rounds.length).forEach(g => { const l = gstat(g.players, g.rounds).filter(x => x.n), nm = x => T.members.find(m => m.id === x.p.ref)?.n || x.p.n, low = l.at(-1); put(g.end, 'game', '🏆', `${g.name}結束，${l.filter(x => x.tot === l[0].tot).map(nm).join('、')}第一名`, { s: g.stake && low.tot < l[0].tot ? `${l.filter(x => x.tot === low.tot).map(nm).join('、')}要：${g.stake}` : '' }); });
+  byDay(T).forEach(({ d, n: c, l }) => put(d, 'poker', '🍟', `連線打牌 ${c} 局${l[0]?.c > 0 ? `，${all(l.filter(x => x.rank === 1).map(x => x.m))}贏最多` : ''}`, { s: l.map(x => `${n(x.m)} ${sg(x.c)}`).join('、') + ' 金幣' }));
   T.settles.forEach(s => put(s.date, 'settle', '🤝', s.to === FUND ? `${n(s.from)}繳公費 ${nt(s.amt)}` : `${n(s.from)}給${n(s.to)} ${nt(s.amt)}`));
   T.diary.forEach(x => put(x.d, 'diary', '✏️', `${n(x.by)}的日記`, { s: x.txt, ph: x.ph }));
   if (today >= T.end) T.cap.filter(c => !c.to).forEach(c => put(T.end, 'cap', '💌', `${n(c.by)}寫給大家的信`, { s: c.txt }));
